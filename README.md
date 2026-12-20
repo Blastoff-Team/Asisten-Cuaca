@@ -133,6 +133,22 @@ Agen tidak menjalankan *retrieve-then-answer* tetap. Gemini sendiri yang memilih
 
 ## 🚀 Menjalankan · *Running*
 
+### Kebutuhan minimum · *Minimum requirements*
+
+Untuk bundel Docker (`docker compose up`, [#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)):<br>
+*For the Docker bundle:*
+
+| Kebutuhan · *Requirement* | Minimum |
+|---|---|
+| Sistem operasi · *OS* | Windows 10/11 (WSL 2), macOS (Intel atau Apple Silicon M1+), atau Linux 64-bit · *amd64 or arm64* |
+| Docker | Docker Desktop 4.x, atau Docker Engine + Docker Compose v2 (`docker compose`, bukan `docker-compose`) |
+| RAM untuk Docker · *RAM for Docker* | 4 GB (atur di Docker Desktop → Settings → Resources); laptop 8 GB · *4 GB allocated to Docker; 8 GB laptop* |
+| CPU | 2 core |
+| Ruang disk kosong · *Free disk* | 10 GB (image, model embedding, data) |
+| Internet | Wajib saat pertama menyala: mengunduh image, data BMKG/Open-Meteo/PetaBencana, PDF panduan, dan model embedding · *Required on first start* |
+| Port | `8010` tidak sedang dipakai aplikasi lain · *Port 8010 free* |
+| Kunci Gemini · *Gemini key* | Opsional. Tanpa kunci, agen Tanya jalan di mode hemat (tanpa LLM) · *Optional; without it the agent runs in no-LLM mode* |
+
 ### Dari clean clone · *From a clean clone*
 
 > [!NOTE]
