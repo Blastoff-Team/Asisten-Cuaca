@@ -151,8 +151,8 @@ Untuk bundel Docker (`docker compose up`, [#34](https://github.com/AbdurraghibSS
 ### Dari clean clone (juri) · *From a clean clone (judges)*
 
 ```bash
-git clone https://github.com/AbdurraghibSS/Asisten-Cuaca.git && cd Asisten-Cuaca
-echo "GEMINI_API_KEY=<kunci dari tim>" > .env   # opsional: kunci dikirim tim lewat jalur privat
+git clone https://github.com/Blastoff-Team/Asisten-Cuaca.git && cd Asisten-Cuaca
+cp .env.docker.example .env      # opsional: isi GEMINI_API_KEY dengan kunci yang dikirim tim lewat jalur privat
 docker compose up -d
 ```
 
@@ -177,10 +177,10 @@ SIAGA_TAG=development docker compose up -d                    # image branch dev
 docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .   # cadangan kalau pull dari GHCR gagal
 ```
 
-Variabel di `.env` yang dibaca bundel hanya `GEMINI_API_KEY`, `API_KEY`, `BASIC_AUTH_PASSWORD`, dan `SIAGA_TAG`; variabel lain di [`.env.example`](.env.example) untuk menjalankan tanpa Docker. MLflow tidak ikut bundel: Model A dimuat dari salinan champion di [`models/`](models/), dan eksperimennya dijalankan dari clone repo (lihat [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md)).<br>
-*The bundle reads only those four variables from `.env`. MLflow is not part of the bundle; Model A loads from the champion copy in `models/`.*
+Semua variabel yang dibaca bundel ada di [`.env.docker.example`](.env.docker.example) (semuanya opsional, kosong = default); variabel lain di `.env` diabaikan, jadi `.env` pengembangan dari [`.env.example`](.env.example) juga aman dipakai. MLflow tidak ikut bundel: Model A dimuat dari salinan champion di [`models/`](models/), dan eksperimennya dijalankan dari clone repo (lihat [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md)).<br>
+*The bundle reads only the variables listed in `.env.docker.example`. MLflow is not part of the bundle; Model A loads from the champion copy in `models/`.*
 
-**Coolify:** pakai `docker-compose.yml` ini dengan environment `SIAGA_TAG=development` (Coolify hanya pull image, tidak build). Health check: path `/health`, port `8010` (`200` kalau database terjangkau, `503` kalau tidak; tidak terkena Basic auth). Deploy ini publik, jadi isi `BASIC_AUTH_PASSWORD` dan pastikan proxy Coolify menimpa header `X-Real-IP` supaya batas per IP berlaku.<br>
+**Coolify:** pakai `docker-compose.yml` ini dengan environment `SIAGA_TAG=development` (Coolify hanya pull image, tidak build). Health check: path `/health`, port `8010` (`200` kalau database terjangkau, `503` kalau tidak; tidak terkena Basic auth). Isi variabel dari [`.env.docker.example`](.env.docker.example) di tab Environment Variables. Deploy ini publik, jadi isi `BASIC_AUTH_PASSWORD` dan pastikan proxy Coolify menimpa header `X-Real-IP` supaya batas per IP berlaku. Deploy otomatis: tiap push ke `development`, workflow `Image` memanggil webhook deploy Coolify setelah image terkirim (secret repo `COOLIFY_WEBHOOK` + `COOLIFY_TOKEN`; matikan Auto Deploy bawaan Coolify supaya tidak deploy sebelum image siap).<br>
 *Coolify: same compose file with `SIAGA_TAG=development`; health check `/health` on port 8010.*
 
 ### Pengembangan · *Development*
