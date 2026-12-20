@@ -10,7 +10,7 @@
 name: siaga-nusa
 
 x-app: &app
-  image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-latest}
+  image: ghcr.io/blastoff-team/siaga-nusa:${SIAGA_TAG:-latest}
   restart: unless-stopped
   environment:
     DATABASE_URL: postgresql+psycopg://siaga:siaga@db:5432/siaga_nusa

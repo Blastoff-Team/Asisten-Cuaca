@@ -174,7 +174,7 @@ docker compose restart scheduler                              # segarkan data: j
 docker compose exec scheduler python -m pipeline.run snapshot raw forecasts alerts history floods archive rivers views predict   # muat ulang penuh manual
 docker compose down                                           # berhenti (data tetap di volume); tambah -v untuk menghapus data
 SIAGA_TAG=development docker compose up -d                    # image branch development (amd64, dipakai Coolify)
-docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .   # cadangan kalau pull dari GHCR gagal
+docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .   # cadangan kalau pull dari GHCR gagal
 ```
 
 Variabel di `.env` yang dibaca bundel hanya `GEMINI_API_KEY`, `API_KEY`, `BASIC_AUTH_PASSWORD`, dan `SIAGA_TAG`; variabel lain di [`.env.example`](.env.example) untuk menjalankan tanpa Docker. MLflow tidak ikut bundel: Model A dimuat dari salinan champion di [`models/`](models/), dan eksperimennya dijalankan dari clone repo (lihat [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md)).<br>

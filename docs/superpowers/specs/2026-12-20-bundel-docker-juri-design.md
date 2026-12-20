@@ -46,7 +46,7 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 
 ## Keputusan yang sudah diambil
 
-- 3 image: kustom `ghcr.io/abdurraghibss/siaga-nusa`, `imresamu/postgis:16-3.5`, `qdrant/qdrant` (tag di-pin).
+- 3 image: kustom `ghcr.io/blastoff-team/siaga-nusa`, `imresamu/postgis:16-3.5`, `qdrant/qdrant` (tag di-pin).
 - Image kustom dipakai 2 service: `app` (uvicorn) dan `scheduler` (`python -m pipeline.scheduler`).
 - nginx dibuang: FastAPI menyajikan `web/` sendiri (`SERVE_WEB=true`, `api/main.py:716`) dan sudah punya Basic auth
   (`api/main.py:106`).
@@ -76,9 +76,9 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 | `app` | kustom | `uvicorn api.main:app --host 0.0.0.0 --port 8010`, `ports: 8010:8010`, healthcheck `/health` |
 
 Dua service kustom berbagi blok `x-app` (anchor YAML):
-- `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-latest}` (diganti ke tag rilis pilihan tim saat rilis; Coolify mengisi `SIAGA_TAG=development`), **tanpa `build:`** (keputusan pembangun): kalau ada
+- `image: ghcr.io/blastoff-team/siaga-nusa:${SIAGA_TAG:-latest}` (diganti ke tag rilis pilihan tim saat rilis; Coolify mengisi `SIAGA_TAG=development`), **tanpa `build:`** (keputusan pembangun): kalau ada
   `build:`, pull yang gagal (mis. package masih private) diam-diam berubah jadi build di mesin juri. Cadangan build
-  ditulis di README sebagai satu perintah `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:<tag di compose> .`.
+  ditulis di README sebagai satu perintah `docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:<tag di compose> .`.
 - `environment:` `DATABASE_URL` (ke `db`), `QDRANT_URL=http://qdrant:6333`, `KNOWLEDGE_DIR=/app/data/panduan`,
   `GEMINI_API_KEY: ${GEMINI_API_KEY:-}`, `API_KEY: ${API_KEY:-}`, `BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}`.
 - volume `appdata:/app/data` (PDF panduan + cache model embedding fastembed, diunduh sekali, dipakai kedua container).
@@ -135,7 +135,7 @@ compose hanya membaca `GEMINI_API_KEY`, `API_KEY`, `BASIC_AUTH_PASSWORD`.
 
 ## Batasan dan risiko
 
-- Package GHCR baru defaultnya private: Abdurraghib (pemilik repo) harus mengubahnya ke public sekali, kalau tidak juri kena `unauthorized`.
+- Package GHCR baru defaultnya private: admin organisasi Blastoff-Team harus mengubahnya ke public sekali, kalau tidak juri kena `unauthorized`.
 - Waktu pengisian pertama belum diukur (ERA5 sejak 2017 untuk 8 kota, unduh PDF, model embedding ±470 MB). Dasbor kosong sebentar.
 - Open-Meteo bisa membatasi request; job yang gagal tidak menghentikan job lain, data historis bisa bolong sampai jadwal berikutnya.
 - `client_ip` percaya header `X-Real-IP` (`api/security.py:38`). Aman untuk bundel lokal juri; kalau bundel ini dipakai

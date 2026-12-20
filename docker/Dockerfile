@@ -1,6 +1,6 @@
 # SIAGA NUSA · satu image untuk API + dasbor (service `app`) dan penjadwal pipeline (service `scheduler`).
 # Image jadi ada di GHCR (dibangun .github/workflows/image.yml); build lokal hanya sebagai cadangan:
-#   docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .
+#   docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

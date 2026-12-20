@@ -14,7 +14,7 @@
 
 - Semua teks (kode, komentar, commit, README) dalam Bahasa Indonesia; README tetap dwibahasa (Indonesia + *English italics*).
 - Commit: `<type>: <apa yang berubah> (#34)`, tanpa baris atribusi.
-- Image: `ghcr.io/abdurraghibss/siaga-nusa`, compose `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-latest}`, **tanpa `build:`**.
+- Image: `ghcr.io/blastoff-team/siaga-nusa`, compose `image: ghcr.io/blastoff-team/siaga-nusa:${SIAGA_TAG:-latest}`, **tanpa `build:`**.
 - DB: `imresamu/postgis:16-3.5`, user/password/db `siaga`/`siaga`/`siaga_nusa`, port tidak dibuka ke host.
 - Qdrant: `qdrant/qdrant:<versi stabil terbaru, di-pin>`, port tidak dibuka ke host.
 - Hanya port `8010:8010` yang dibuka.
@@ -117,12 +117,12 @@ git commit -m "feat: job harian sebelum RAG dan coba ulang bertahap 1/2/4/8 meni
 
 - [ ] **Step 2: Build lokal**
 
-Run: `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .`
-Expected: sukses. Catat ukuran (`docker images ghcr.io/abdurraghibss/siaga-nusa`) untuk PR.
+Run: `docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .`
+Expected: sukses. Catat ukuran (`docker images ghcr.io/blastoff-team/siaga-nusa`) untuk PR.
 
 - [ ] **Step 3: Cek isi image**
 
-Run: `docker run --rm ghcr.io/abdurraghibss/siaga-nusa:latest python -c "import api.main, apscheduler, fastembed, mlflow, xgboost, pathlib; assert pathlib.Path('/app/web/index.html').exists(); print('ok')"`
+Run: `docker run --rm ghcr.io/blastoff-team/siaga-nusa:latest python -c "import api.main, apscheduler, fastembed, mlflow, xgboost, pathlib; assert pathlib.Path('/app/web/index.html').exists(); print('ok')"`
 Expected: `ok`.
 
 - [ ] **Step 4: Tes unit tetap hijau**
@@ -145,7 +145,7 @@ git commit -m "feat: satu image FastAPI + dasbor, buang container nginx (#34)"
 - Create: `docker-compose.yml`
 
 **Interfaces:**
-- Consumes: image dari Task 2 (tag lokal `ghcr.io/abdurraghibss/siaga-nusa:latest`), urutan mulai dari Task 1.
+- Consumes: image dari Task 2 (tag lokal `ghcr.io/blastoff-team/siaga-nusa:latest`), urutan mulai dari Task 1.
 - Produces: service `db`, `qdrant`, `scheduler`, `app`; volume `pgdata`, `qdrant`, `appdata`; blok `x-app` bersama.
 
 - [ ] **Step 1: Tulis `docker-compose.yml`** sesuai tabel di spec dan Global Constraints:
@@ -213,7 +213,7 @@ Run: `docker compose down -v` di folder clone, hapus folder clone. Perbaikan yan
 - [ ] **Step 1: Tulis workflow**:
   - `on`: `push.branches: [main, development]` dengan `paths` (`api/**`, `pipeline/**`, `web/**`, `sql/**`, `models/**`, `docker/**`, `pyproject.toml`, `.github/workflows/image.yml`); `push.tags: ['v*']`; `workflow_dispatch`.
   - `permissions: {contents: read, packages: write}`; `concurrency` per ref, `cancel-in-progress: true`.
-  - Langkah: `actions/checkout@v4`, `docker/setup-qemu-action@v3`, `docker/setup-buildx-action@v3`, `docker/login-action@v3` (`ghcr.io`, `github.actor`, `secrets.GITHUB_TOKEN`), `docker/metadata-action@v5` (`images: ghcr.io/abdurraghibss/siaga-nusa`; tags: `type=raw,value=latest,enable={{is_default_branch}}`, `type=ref,event=branch,enable=${{ github.ref == 'refs/heads/development' }}`, `type=ref,event=tag`, `type=sha`), `docker/build-push-action@v6` (`file: docker/Dockerfile`, `push: true`, `platforms: ${{ github.ref == 'refs/heads/development' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}`, `cache-from/to: type=gha`).
+  - Langkah: `actions/checkout@v4`, `docker/setup-qemu-action@v3`, `docker/setup-buildx-action@v3`, `docker/login-action@v3` (`ghcr.io`, `github.actor`, `secrets.GITHUB_TOKEN`), `docker/metadata-action@v5` (`images: ghcr.io/blastoff-team/siaga-nusa`; tags: `type=raw,value=latest,enable={{is_default_branch}}`, `type=ref,event=branch,enable=${{ github.ref == 'refs/heads/development' }}`, `type=ref,event=tag`, `type=sha`), `docker/build-push-action@v6` (`file: docker/Dockerfile`, `push: true`, `platforms: ${{ github.ref == 'refs/heads/development' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}`, `cache-from/to: type=gha`).
   - Komentar kepala: kenapa `development` hanya amd64 (Coolify), package harus dibuat public sekali.
 
 - [ ] **Step 2: Validasi sintaks**
@@ -229,9 +229,9 @@ git commit -m "ci: bangun image ke GHCR dari main, development, dan tag rilis (#
 ```
 
 - [ ] **Step 4: Verifikasi setelah merge** (dicatat di PR sebagai checklist, dikerjakan setelah merge ke `development` lalu `main`):
-  - workflow hijau di `development`; `docker manifest inspect ghcr.io/abdurraghibss/siaga-nusa:development` → amd64.
-  - Abdurraghib mengubah visibility package ke public; `docker logout ghcr.io && docker pull ghcr.io/abdurraghibss/siaga-nusa:development` sukses tanpa login.
-  - setelah merge ke `main`: `docker manifest inspect ghcr.io/abdurraghibss/siaga-nusa:latest` → amd64 + arm64.
+  - workflow hijau di `development`; `docker manifest inspect ghcr.io/blastoff-team/siaga-nusa:development` → amd64.
+  - Abdurraghib mengubah visibility package ke public; `docker logout ghcr.io && docker pull ghcr.io/blastoff-team/siaga-nusa:development` sukses tanpa login.
+  - setelah merge ke `main`: `docker manifest inspect ghcr.io/blastoff-team/siaga-nusa:latest` → amd64 + arm64.
 
 ---
 
@@ -241,7 +241,7 @@ git commit -m "ci: bangun image ke GHCR dari main, development, dan tag rilis (#
 - Modify: `README.md`, `.env.example`, `docs/data-processing.md:384`
 
 - [ ] **Step 1: README**:
-  - "Dari clean clone": ganti NOTE + jalur Python dengan langkah juri (clone; opsional `.env` berisi `GEMINI_API_KEY=...` dari kunci yang dikirim tim lewat jalur privat; `docker compose up -d`; buka `http://localhost:8010`), waktu tunggu pengisian pertama (angka dari Task 3 Step 4), cek halaman Status, tanpa kunci = mode hemat, cadangan `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .`, dan `SIAGA_TAG` (Coolify: `development`). Jalur Python dipindah ke "Pengembangan".
+  - "Dari clean clone": ganti NOTE + jalur Python dengan langkah juri (clone; opsional `.env` berisi `GEMINI_API_KEY=...` dari kunci yang dikirim tim lewat jalur privat; `docker compose up -d`; buka `http://localhost:8010`), waktu tunggu pengisian pertama (angka dari Task 3 Step 4), cek halaman Status, tanpa kunci = mode hemat, cadangan `docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .`, dan `SIAGA_TAG` (Coolify: `development`). Jalur Python dipindah ke "Pengembangan".
   - Tabel service: `db` (imresamu/postgis), `qdrant`, `scheduler`, `app` (http://localhost:8010); hapus `mlflow`, `backend`, `frontend`; kalimat MLflow dijalankan dari clone repo.
   - Diagram arsitektur: `WEB[nginx...]` → dasbor disajikan FastAPI.
   - Tabel rubrik baris "`docker compose up` dari clean clone": bukti `docker-compose.yml` + image GHCR.

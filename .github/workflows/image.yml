@@ -1,9 +1,10 @@
-# Image Docker SIAGA NUSA → GHCR (ghcr.io/abdurraghibss/siaga-nusa), dipakai docker-compose.yml.
+# Image Docker SIAGA NUSA → GHCR (ghcr.io/blastoff-team/siaga-nusa), dipakai docker-compose.yml.
 #   main          → latest              amd64 + arm64 (juri bisa memakai Mac Apple Silicon)
 #   development   → development         amd64 saja, supaya cepat (server Coolify amd64)
 #   tag v*        → nama tag (rilis)    amd64 + arm64
 #   semuanya juga → sha-<commit pendek> (untuk rollback)
-# Package baru di GHCR defaultnya private: pemilik repo mengubahnya ke public sekali, kalau tidak pull akan ditolak.
+# Repo milik organisasi Blastoff-Team: GITHUB_TOKEN hanya boleh menulis package di namespace itu.
+# Package baru di GHCR defaultnya private: admin organisasi mengubahnya ke public sekali, kalau tidak pull akan ditolak.
 name: Image
 
 on:
@@ -45,7 +46,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/abdurraghibss/siaga-nusa
+          images: ghcr.io/blastoff-team/siaga-nusa
           flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
