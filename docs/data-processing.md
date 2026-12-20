@@ -381,9 +381,9 @@ Ukuran database 54 MB. Satu eksekusi penuh `pipeline.run all` butuh ±35 detik.
 ## 12. Menjalankan
 
 ```bash
-docker compose up -d --build             # db + backend (8011) + frontend nginx (8010)
-python -m pipeline.run all               # semua job, berurutan
-python -m pipeline.run forecasts views   # atau job tertentu saja
+docker compose up -d                                                   # app (8010) + scheduler + db + qdrant
+docker compose exec scheduler python -m pipeline.run all               # semua job, berurutan
+docker compose exec scheduler python -m pipeline.run forecasts views   # atau job tertentu saja
 # dasbor http://localhost:8010 · dokumentasi API http://localhost:8010/docs
 pytest -q                                # 88 test unit, tanpa database
 ```
