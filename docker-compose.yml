@@ -1,0 +1,70 @@
+# SIAGA NUSA · bundel Docker: `docker compose up -d`, lalu buka http://localhost:8010
+#
+# Image aplikasi sudah jadi di GHCR (dibangun .github/workflows/image.yml), jadi tidak ada build di mesin ini.
+#   SIAGA_TAG        tag image (default latest = branch main; Coolify memakai development)
+#   GEMINI_API_KEY   opsional; tanpa kunci agen Tanya jalan di mode hemat (tanpa LLM)
+#   API_KEY, BASIC_AUTH_PASSWORD   opsional, lihat README "Pengamanan API"
+# Isi variabel di atas di file .env (tidak di-commit). Hanya variabel ini yang diteruskan ke container,
+# jadi .env pengembangan (DATABASE_URL ke localhost, dll.) tidak mengganggu bundel.
+# Saat pertama menyala, scheduler mengisi DB dari sumber data dan membangun RAG; tunggu beberapa menit.
+name: siaga-nusa
+
+x-app: &app
+  image: ghcr.io/blastoff-team/siaga-nusa:${SIAGA_TAG:-latest}
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgresql+psycopg://siaga:siaga@db:5432/siaga_nusa
+    QDRANT_URL: http://qdrant:6333
+    KNOWLEDGE_DIR: /app/data/panduan
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    API_KEY: ${API_KEY:-}
+    BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
+  volumes:
+    - appdata:/app/data # PDF panduan + cache model embedding, dipakai bersama app dan scheduler
+  depends_on:
+    db: { condition: service_healthy }
+    qdrant: { condition: service_healthy }
+
+services:
+  db:
+    image: imresamu/postgis:16-3.5 # multi-arch (postgis/postgis hanya amd64)
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siaga
+      POSTGRES_PASSWORD: siaga # port tidak dibuka ke luar, hanya bisa dijangkau container lain
+      POSTGRES_DB: siaga_nusa
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siaga -d siaga_nusa"]
+      interval: 5s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    restart: unless-stopped
+    volumes:
+      - qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"] # image Qdrant tidak membawa curl
+      interval: 5s
+      retries: 20
+
+  scheduler: # isi DB + RAG saat pertama menyala, lalu jalan sesuai jadwal
+    <<: *app
+    command: ["python", "-m", "pipeline.scheduler"]
+
+  app: # API + agen + dasbor
+    <<: *app
+    ports:
+      - "127.0.0.1:8010:8010" # hanya dari mesin ini; di Coolify lalu lintas publik lewat proxy-nya
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 10s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  pgdata:
+  qdrant:
+  appdata:

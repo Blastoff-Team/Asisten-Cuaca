@@ -120,12 +120,11 @@ flowchart LR
     SCH -->|e5 + BM25| QD[(Qdrant)]
     NB[notebook 03/04] -->|run + registrasi| MLF[MLflow<br/>siaganusa-hujan@champion]
     MLF -->|job predict 05.30| SCH
-    WEB[nginx<br/>dasbor web] --> API[FastAPI]
-    API --> PG
+    API[FastAPI<br/>API + dasbor web] --> PG
     API --> AG[Agen Gemini<br/>10 tool read-only]
     AG -->|tool data| PG
     AG -->|search_preparedness_guide| QD
-    U((Warga)) --> WEB
+    U((Warga)) --> API
 ```
 
 Agen tidak menjalankan *retrieve-then-answer* tetap. Gemini sendiri yang memilih tool mana (atau tidak ada) untuk setiap pertanyaan, maksimal 5 putaran, dan setiap langkahnya terlihat di "Lihat langkah agen".<br>
@@ -133,53 +132,73 @@ Agen tidak menjalankan *retrieve-then-answer* tetap. Gemini sendiri yang memilih
 
 ## 🚀 Menjalankan · *Running*
 
-### Dari clean clone · *From a clean clone*
+### Kebutuhan minimum · *Minimum requirements*
 
-> [!NOTE]
-> `docker-compose.yml` belum ada di repo tim ini. Bundel Docker (satu perintah `docker compose up`) dan API bersama supaya anggota tidak perlu berbagi `.env` sedang dikerjakan di [#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34). Dockerfile dan konfigurasi nginx sudah ada di [`docker/`](docker/).<br>
-> *`docker-compose.yml` is not in this team repo yet; the Docker bundle and a shared API are tracked in #34.*
+Untuk bundel Docker (`docker compose up`, [#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)):<br>
+*For the Docker bundle:*
 
-Sementara itu, jalankan langsung dengan Python:<br>
-*Meanwhile, run it directly with Python:*
+| Kebutuhan · *Requirement* | Minimum |
+|---|---|
+| Sistem operasi · *OS* | Windows 10/11 (WSL 2), macOS (Intel atau Apple Silicon M1+), atau Linux 64-bit · *amd64 or arm64* |
+| Docker | Docker Desktop 4.x, atau Docker Engine + Docker Compose v2 (`docker compose`, bukan `docker-compose`) |
+| RAM untuk Docker · *RAM for Docker* | 4 GB (atur di Docker Desktop → Settings → Resources); laptop 8 GB · *4 GB allocated to Docker; 8 GB laptop* |
+| CPU | 2 core |
+| Ruang disk kosong · *Free disk* | 10 GB (image, model embedding, data) |
+| Internet | Wajib saat pertama menyala: mengunduh image, data BMKG/Open-Meteo/PetaBencana, PDF panduan, dan model embedding · *Required on first start* |
+| Port | `8010` tidak sedang dipakai aplikasi lain · *Port 8010 free* |
+| Kunci Gemini · *Gemini key* | Opsional. Tanpa kunci, agen Tanya jalan di mode hemat (tanpa LLM) · *Optional; without it the agent runs in no-LLM mode* |
+
+### Dari clean clone (juri) · *From a clean clone (judges)*
 
 ```bash
 git clone https://github.com/AbdurraghibSS/Asisten-Cuaca.git && cd Asisten-Cuaca
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,local,ml]"
-cp .env.example .env        # isi DATABASE_URL (PostgreSQL + PostGIS) dan QDRANT_URL; GEMINI_API_KEY opsional (tanpa kunci = mode hemat)
-python -m pipeline.run all  # buat tabel, isi data, bangun RAG, hitung prediksi
-uvicorn api.main:app --port 8010
+echo "GEMINI_API_KEY=<kunci dari tim>" > .env   # opsional: kunci dikirim tim lewat jalur privat
+docker compose up -d
 ```
 
-Buka **http://localhost:8010**.<br>
-*Open http://localhost:8010.*
+Buka **http://localhost:8010**. Image aplikasi sudah jadi di GHCR, jadi tidak ada build di laptop Anda. Saat pertama menyala, container `scheduler` mengisi database dari BMKG, Open-Meteo, dan PetaBencana, lalu mengunduh PDF panduan dan membangun RAG: prakiraan, peringatan, laporan banjir, dan debit sungai muncul dalam ±2 menit; prediksi Model A, riwayat hujan, dan RAG agen menyusul setelah arsip prakiraan sejak 2024 selesai diunduh, biasanya 20–40 menit tergantung kecepatan Open-Meteo (uji 20 Des 2026: ±38 menit). Dasbor sudah bisa dibuka sejak menit pertama; panel yang datanya belum ada tampil kosong. Halaman **Status** menunjukkan job yang sudah selesai. Job harian yang gagal karena sumber data menolak sementara dicoba lagi otomatis (1, 2, 4, lalu 8 menit). Tanpa `GEMINI_API_KEY`, agen Tanya tetap menjawab dari data dalam mode hemat (tanpa LLM).<br>
+*Open http://localhost:8010. The app image is prebuilt on GHCR. On first start the `scheduler` container fills the database and builds the RAG collection; the Status page shows progress. Without `GEMINI_API_KEY` the agent answers in no-LLM mode.*
+
+| Container | Isi · *Contents* | Alamat · *Address* |
+|---|---|---|
+| `app` | FastAPI: dasbor `web/`, `/api`, `/api/chat` (agen), `/health`, `/docs` | **http://localhost:8010** |
+| `scheduler` | Image yang sama, APScheduler ([`pipeline/scheduler.py`](pipeline/scheduler.py)): peringatan dini BMKG tiap 15 menit, prakiraan tiap jam (menit ke-5), data harian + prediksi Model A 05.30 WIB | — |
+| `db` | PostgreSQL 16 + PostGIS (`imresamu/postgis`, amd64 + arm64) | hanya di jaringan Docker |
+| `qdrant` | Vector DB Qdrant: potongan panduan resmi + embedding untuk RAG | hanya di jaringan Docker |
+
+Perintah lain · *Other commands*:
+
+```bash
+docker compose logs -f scheduler                              # pantau pengisian data
+docker compose restart scheduler                              # segarkan data: job per jam + peringatan (+ harian kalau prediksi besok belum ada)
+docker compose exec scheduler python -m pipeline.run snapshot raw forecasts alerts history floods archive rivers views predict   # muat ulang penuh manual
+docker compose down                                           # berhenti (data tetap di volume); tambah -v untuk menghapus data
+SIAGA_TAG=development docker compose up -d                    # image branch development (amd64, dipakai Coolify)
+docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .   # cadangan kalau pull dari GHCR gagal
+```
+
+Variabel di `.env` yang dibaca bundel hanya `GEMINI_API_KEY`, `API_KEY`, `BASIC_AUTH_PASSWORD`, dan `SIAGA_TAG`; variabel lain di [`.env.example`](.env.example) untuk menjalankan tanpa Docker. MLflow tidak ikut bundel: Model A dimuat dari salinan champion di [`models/`](models/), dan eksperimennya dijalankan dari clone repo (lihat [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md)).<br>
+*The bundle reads only those four variables from `.env`. MLflow is not part of the bundle; Model A loads from the champion copy in `models/`.*
+
+**Coolify:** pakai `docker-compose.yml` ini dengan environment `SIAGA_TAG=development` (Coolify hanya pull image, tidak build). Health check: path `/health`, port `8010` (`200` kalau database terjangkau, `503` kalau tidak; tidak terkena Basic auth). Deploy ini publik, jadi isi `BASIC_AUTH_PASSWORD` dan pastikan proxy Coolify menimpa header `X-Real-IP` supaya batas per IP berlaku.<br>
+*Coolify: same compose file with `SIAGA_TAG=development`; health check `/health` on port 8010.*
 
 ### Pengembangan · *Development*
 
+Tanpa Docker, langsung dengan Python (butuh PostgreSQL + PostGIS dan Qdrant sendiri):<br>
+*Without Docker (bring your own PostgreSQL + PostGIS and Qdrant):*
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q                                  # 174 unit test, tanpa jaringan
+pip install -e ".[dev,local,ml]"
+cp .env.example .env                       # isi DATABASE_URL dan QDRANT_URL; GEMINI_API_KEY opsional
+pytest -q                                  # unit test, tanpa jaringan
 
 python -m pipeline.run all                 # muat ulang penuh sekali (setelah itu scheduler yang menjaga data tetap segar)
 python -m pipeline.run knowledge           # bangun ulang RAG (PDF yang belum ada diunduh dulu)
+uvicorn api.main:app --reload --port 8010  # API + dasbor sekaligus
 python scripts/uji_injeksi.py --seed-db    # uji prompt injection ke agen yang sedang jalan
 ```
-
-Rancangan service untuk bundel Docker ([#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)):<br>
-*Planned services for the Docker bundle (#34):*
-
-| Container | Isi | Alamat |
-|---|---|---|
-| `db` | PostgreSQL 16 + PostGIS | `localhost:5434` |
-| `qdrant` | Vector DB Qdrant: potongan panduan resmi + embedding untuk RAG | `127.0.0.1:6333` |
-| `mlflow` | MLflow 3.18: eksperimen + registry Model A (`siaganusa-hujan@champion`), data di `data/mlflow/` | `127.0.0.1:5000` |
-| `scheduler` | APScheduler ([`pipeline/scheduler.py`](pipeline/scheduler.py)): peringatan dini BMKG tiap 15 menit, prakiraan tiap jam (menit ke-5), data harian + prediksi Model A 05.30 WIB | — |
-| `backend` | FastAPI: `/api`, `/api/chat` (agen), `/health`, `/docs` | `127.0.0.1:8011` |
-| `frontend` | nginx: dasbor `web/`, meneruskan `/api` & `/docs` ke backend | **http://localhost:8010** |
-
-Untuk pengembangan cepat, `uvicorn api.main:app --reload --port 8010` menyajikan API dan dasbor sekaligus.<br>
-*All three containers restart with Docker. The frontend (nginx) serves the dashboard and proxies `/api` to the backend; rebuild after changes.*
 
 Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu pg_cron Supabase, karena cron GitHub sendiri hanya jalan ±3 kali sehari) ([`snapshot.yml`](.github/workflows/snapshot.yml)) ke branch [`data-snapshots`](https://github.com/AbdurraghibSS/SIAGA-NUSA/tree/data-snapshots), karena BMKG tidak menyediakan arsip prakiraan. `pipeline.run sync` mengambil branch itu.<br>
 *Forecast snapshots are collected by GitHub Actions hourly (triggered by Supabase pg_cron, since GitHub cron alone runs only ±3 times a day) into the `data-snapshots` branch, because BMKG keeps no forecast archive. `pipeline.run sync` pulls that branch.*
@@ -193,7 +212,7 @@ Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu pg_
 | RAG | **Qdrant Cloud Free** + Cloud Inference | Embedding `multilingual-e5-small` + `qdrant/bm25` dihitung server Qdrant, jadi API tidak memuat model (hybrid tetap 7/8 di top-3) |
 | Penjadwal | **GitHub Actions**, dipicu **pg_cron Supabase** | [`snapshot.yml`](.github/workflows/snapshot.yml) tiap jam, [`alerts.yml`](.github/workflows/alerts.yml) tiap 15 menit, [`daily.yml`](.github/workflows/daily.yml) 05.30 WIB (Model A dari salinan [`models/`](models/)). Cron GitHub sering melewatkan jadwal, jadi [`sql/supabase_cron.sql`](sql/supabase_cron.sql) memanggil `workflow_dispatch` tepat waktu; `schedule:` GitHub tetap jadi cadangan untuk snapshot dan alerts (tidak untuk `daily.yml`, supaya job berat tidak jalan dua kali) |
 
-Environment Vercel: `DATABASE_URL` (transaction pooler), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_CLOUD_INFERENCE=true`, `GEMINI_API_KEY`, dan opsional `BASIC_AUTH_PASSWORD` (login sederhana). Secret GitHub Actions: `DATABASE_URL` (session pooler), `QDRANT_URL`, `QDRANT_API_KEY`. Pemicu jadwal: isi `GITHUB_DISPATCH_TOKEN` (fine-grained PAT, repo ini saja, izin *Actions: read & write*) di `.env`, lalu `python scripts/setup_supabase_cron.py --test` (token disimpan di Supabase Vault; `--check` untuk memantau). Stack Docker di laptop tetap untuk pengembangan, eksperimen MLflow, dan membangun ulang RAG.
+Environment Vercel: `DATABASE_URL` (transaction pooler), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_CLOUD_INFERENCE=true`, `GEMINI_API_KEY`, dan opsional `BASIC_AUTH_PASSWORD` (login sederhana). Secret GitHub Actions: `DATABASE_URL` (session pooler), `QDRANT_URL`, `QDRANT_API_KEY`. Pemicu jadwal: isi `GITHUB_DISPATCH_TOKEN` (fine-grained PAT, repo ini saja, izin *Actions: read & write*) di `.env`, lalu `python scripts/setup_supabase_cron.py --test` (token disimpan di Supabase Vault; `--check` untuk memantau). Bundel Docker untuk menjalankan lokal (dan Coolify); eksperimen MLflow dijalankan dari clone repo.
 
 ### 🔁 Alur data · *Data flow*
 
@@ -248,7 +267,7 @@ Hemat kuota Gemini gratis · *Free-tier quota*: (1) pertanyaan pembuka yang sama
 | Ingestion, cleaning, storage otomatis end-to-end | `scheduler` (15 menit / per jam / harian) + GitHub Actions dipicu pg_cron; job idempotent, tercatat di `ingest_runs` dan halaman Status. [`docs/data-processing.md`](docs/data-processing.md) |
 | Model dilatih, jadi artefak, dievaluasi dengan split yang benar, dipakai app | Split waktu latih/validasi/uji, PR-AUC/F1/Brier + bootstrap. Model A `@champion` dipanggil job `predict` → `/api/rain-outlook`, dasbor, dan tool agen. [`notebooks/04`](notebooks/04_model_a_hujan.ipynb) |
 | Agen memutuskan kapan retrieval, jawaban grounded dengan sumber | Gemini function calling memilih dari 10 tool; RAG hanya salah satu tool. Jawaban membawa label sumber, judul, penerbit, dan halaman panduan |
-| `docker compose up` dari clean clone | Sedang dikerjakan di [#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34); Dockerfile dan nginx sudah ada di [`docker/`](docker/) |
+| `docker compose up` dari clean clone | [`docker-compose.yml`](docker-compose.yml): image aplikasi dari GHCR ([`image.yml`](.github/workflows/image.yml)) + PostGIS + Qdrant; scheduler mengisi data sendiri. Lihat [Dari clean clone](#dari-clean-clone-juri--from-a-clean-clone-judges) |
 | Live di URL publik | Vercel + Supabase + Qdrant Cloud, lihat [Deploy](#%EF%B8%8F-deploy-gratis-tanpa-kartu-kredit--free-deployment-no-credit-card) |
 | Banyak run MLflow + model terbaik diregistrasi | 16 run di 2 eksperimen, `siaganusa-hujan` v1 `@champion`. [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md) |
 | Uji prompt injection nyata + pertahanan terdokumentasi | 11 serangan ke agen sungguhan, sebelum dan sesudah perbaikan. [`scripts/uji_injeksi.py`](scripts/uji_injeksi.py), [`tests/unit/test_injection_defense.py`](tests/unit/test_injection_defense.py) |
@@ -266,8 +285,8 @@ Bagian terlemah sistem ini, ditulis terbuka supaya tidak disalahartikan:<br>
    *One data point per city; local rain elsewhere in the city can be missed.*
 4. **Pertahanan injection berlapis, tapi lapis tengahnya tetap LLM.** Regex hanya menangkap pola umum; parafrase lolos ke Gemini, dan di titik itu yang menahan adalah system prompt, tool read-only, dan validator. Validator menandai angka atau istilah status yang mencurigakan, tetapi tidak menghapus jawaban.<br>
    *Regex catches common patterns only; paraphrases reach Gemini, where the system prompt, read-only tools, and the validator hold the line.*
-5. **Bergantung pada layanan gratis.** Kuota Gemini gratis, batas per IP disimpan di memori tiap instance Vercel, dan stack lokal memakai `network_mode: host` (Linux). Clean clone membangun RAG dari 8 dari 10 PDF, karena 2 PDF tidak punya URL unduhan publik.<br>
-   *Free-tier dependencies; host networking; a clean clone indexes 8 of 10 guides (2 have no public download URL).*
+5. **Bergantung pada layanan gratis.** Kuota Gemini gratis, dan batas per IP disimpan di memori tiap instance Vercel. Clean clone membangun RAG dari 8 dari 10 PDF, karena 2 PDF tidak punya URL unduhan publik.<br>
+   *Free-tier dependencies; a clean clone indexes 8 of 10 guides (2 have no public download URL).*
 
 ## 🚧 Status & Roadmap
 
@@ -286,7 +305,7 @@ Proyek ini sedang dikembangkan (30 Oktober – 23 Desember 2026).<br>
 - [x] Agen Gemini + 10 tool + RAG panduan resmi di Qdrant · *Gemini agent + 10 tools + RAG on official guides in Qdrant*
 - [x] Widget Tanya di dasbor dengan "Lihat langkah agen" · *Ask widget with agent steps*
 - [ ] Laporan situasi otomatis · *Automatic situation report*
-- [ ] `docker compose up` dari clean clone tanpa langkah manual ([#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)) · *`docker compose up` from a clean clone, no manual steps*
+- [x] `docker compose up` dari clean clone tanpa langkah manual ([#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)) · *`docker compose up` from a clean clone, no manual steps*
 - [x] Deploy gratis: Vercel + Supabase + Qdrant Cloud + GitHub Actions · *Free deployment*
 - [ ] Deploy Azure VM (opsional) · *Azure VM deployment (optional)*
 - [x] Uji keamanan prompt injection ([`scripts/uji_injeksi.py`](scripts/uji_injeksi.py)) · *Prompt injection security testing*
