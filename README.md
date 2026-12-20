@@ -170,7 +170,8 @@ Perintah lain · *Other commands*:
 
 ```bash
 docker compose logs -f scheduler                              # pantau pengisian data
-docker compose exec scheduler python -m pipeline.run all      # muat ulang penuh secara manual
+docker compose restart scheduler                              # segarkan data: job per jam + peringatan (+ harian kalau prediksi besok belum ada)
+docker compose exec scheduler python -m pipeline.run snapshot raw forecasts alerts history floods archive rivers views predict   # muat ulang penuh manual
 docker compose down                                           # berhenti (data tetap di volume); tambah -v untuk menghapus data
 SIAGA_TAG=development docker compose up -d                    # image branch development (amd64, dipakai Coolify)
 docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .   # cadangan kalau pull dari GHCR gagal

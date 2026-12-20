@@ -72,7 +72,8 @@ def daily_with_retry(sched, attempt: int = 0) -> int:
     log.warning("job harian gagal, dicoba lagi dalam %d menit (percobaan %d/%d)",
                 minutes, attempt + 1, len(RETRY_DELAYS_MIN))
     sched.add_job(daily_with_retry, DateTrigger(run_date=datetime.now(TZ) + timedelta(minutes=minutes), timezone=TZ),
-                  args=[sched, attempt + 1], id="daily-retry", replace_existing=True)
+                  args=[sched, attempt + 1], id="daily-retry", replace_existing=True,
+                  misfire_grace_time=None)  # tetap jalan walau RAG saat mulai lebih lama dari jedanya
     return code
 
 

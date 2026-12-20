@@ -57,7 +57,7 @@ services:
   app: # API + agen + dasbor
     <<: *app
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010" # hanya dari mesin ini; di Coolify lalu lintas publik lewat proxy-nya
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
       interval: 10s
