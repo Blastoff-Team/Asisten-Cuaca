@@ -1,6 +1,6 @@
-# SIAGA NUSA backend · FastAPI (hanya /api, /health, /docs; dasbor disajikan container frontend).
-# Image yang sama dipakai service `scheduler` (EXTRAS=[ml], command python -m pipeline.scheduler).
-#   docker compose up -d --build backend
+# SIAGA NUSA · satu image untuk API + dasbor (service `app`) dan penjadwal pipeline (service `scheduler`).
+# Image jadi ada di GHCR (dibangun .github/workflows/image.yml); build lokal hanya sebagai cadangan:
+#   docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:latest .
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -10,9 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Kode dipasang editable supaya REPO_ROOT tetap /app (dipakai untuk sql/ dan web/).
-# EXTRAS: grup dependensi tambahan, mis. "[ml]" untuk image scheduler (Model A butuh scikit-learn + MLflow).
-ARG EXTRAS=""
+# Kode dipasang editable supaya REPO_ROOT tetap /app (dipakai untuk sql/, web/, models/).
+# EXTRAS: local = embedding RAG lokal (fastembed) + APScheduler, ml = memuat Model A (scikit-learn, MLflow, XGBoost).
+ARG EXTRAS="[local,ml]"
 # 1) Dependensi saja, dibaca dari pyproject.toml. Layer ini hanya dibangun ulang kalau pyproject berubah,
 #    jadi mengubah kode tidak memasang ulang paket ML (±10 menit → beberapa detik).
 COPY pyproject.toml ./
@@ -24,14 +24,15 @@ print('\n'.join(p['dependencies'] + [d for e in extras for d in p['optional-depe
 COPY pipeline ./pipeline
 COPY api ./api
 COPY sql ./sql
-# Salinan Model A @champion: dipakai job predict kalau registry MLflow kosong (clean clone) atau mati.
+COPY web ./web
+# Salinan Model A @champion: dipakai job predict karena MLflow tidak ikut bundel.
 COPY models ./models
 RUN pip install --no-deps -e .
 
-# Jalankan sebagai pengguna biasa, bukan root.
+# Jalankan sebagai pengguna biasa, bukan root. /app/data jadi volume (PDF panduan, cache model embedding).
 RUN useradd --create-home --uid 1000 siaga && mkdir -p /app/data && chown -R siaga /app/data
 USER siaga
 
-ENV SERVE_WEB=false
-EXPOSE 8011
-CMD ["uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", "8011"]
+ENV SERVE_WEB=true
+EXPOSE 8010
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8010"]

@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     # oleh server (--serve-artifacts). Di laptop pengembangan server ini sudah jalan di :5000.
     mlflow_tracking_uri: str = "http://127.0.0.1:5000"
 
-    # True: API juga menyajikan dasbor web/ (uvicorn langsung). Di Docker, dasbor disajikan
-    # container frontend (nginx), jadi backend memakai SERVE_WEB=false.
+    # True: API juga menyajikan dasbor web/ (uvicorn langsung dan Docker). False hanya kalau ada
+    # server web lain di depan yang menyajikan web/.
     serve_web: bool = True
 
     # Kunci header X-API-Key (api/security.py): wajib untuk endpoint admin (kosong = admin dimatikan),
@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     # peringatan memakai batas lebih pendek (60/120 detik). 0 = cache mati.
     api_cache_s: int = 300
 
-    # Login sederhana untuk deploy publik tanpa nginx (Vercel). Kosong = terbuka.
+    # Login sederhana untuk deploy publik (Vercel, Docker). Kosong = terbuka.
     basic_auth_user: str = "tim"
     basic_auth_password: str | None = None
 
