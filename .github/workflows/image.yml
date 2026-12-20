@@ -5,6 +5,8 @@
 #   semuanya juga → sha-<commit pendek> (untuk rollback)
 # Repo milik organisasi Blastoff-Team: GITHUB_TOKEN hanya boleh menulis package di namespace itu.
 # Package baru di GHCR defaultnya private: admin organisasi mengubahnya ke public sekali, kalau tidak pull akan ditolak.
+# Push ke development: setelah image terkirim, Coolify diminta deploy ulang lewat webhook (secret COOLIFY_WEBHOOK
+# + COOLIFY_TOKEN). Tanpa secret itu langkahnya dilewati, jadi workflow tetap hijau sebelum Coolify disiapkan.
 name: Image
 
 on:
@@ -63,3 +65,15 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Minta Coolify deploy ulang (development)
+        if: github.ref == 'refs/heads/development'
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::notice::Secret COOLIFY_WEBHOOK/COOLIFY_TOKEN belum diisi, deploy Coolify dilewati"
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 30 --request POST "$COOLIFY_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN"

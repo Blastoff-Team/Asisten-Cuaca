@@ -3,7 +3,8 @@
 # Image aplikasi sudah jadi di GHCR (dibangun .github/workflows/image.yml), jadi tidak ada build di mesin ini.
 #   SIAGA_TAG        tag image (default latest = branch main; Coolify memakai development)
 #   GEMINI_API_KEY   opsional; tanpa kunci agen Tanya jalan di mode hemat (tanpa LLM)
-#   API_KEY, BASIC_AUTH_PASSWORD   opsional, lihat README "Pengamanan API"
+#   API_KEY, BASIC_AUTH_USER, BASIC_AUTH_PASSWORD   opsional, lihat README "Pengamanan API"
+#   AGENT_DAILY_LIMIT, GEMINI_MODEL, GEMINI_FALLBACK_MODELS   opsional; kosong = default di pipeline/config.py
 # Isi variabel di atas di file .env (tidak di-commit). Hanya variabel ini yang diteruskan ke container,
 # jadi .env pengembangan (DATABASE_URL ke localhost, dll.) tidak mengganggu bundel.
 # Saat pertama menyala, scheduler mengisi DB dari sumber data dan membangun RAG; tunggu beberapa menit.
@@ -18,7 +19,11 @@ x-app: &app
     KNOWLEDGE_DIR: /app/data/panduan
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     API_KEY: ${API_KEY:-}
+    BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
     BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
+    AGENT_DAILY_LIMIT: ${AGENT_DAILY_LIMIT:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-}
+    GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-}
   volumes:
     - appdata:/app/data # PDF panduan + cache model embedding, dipakai bersama app dan scheduler
   depends_on:
