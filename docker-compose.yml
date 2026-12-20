@@ -5,7 +5,7 @@
 #   GEMINI_API_KEY   opsional; tanpa kunci agen Tanya jalan di mode hemat (tanpa LLM)
 #   API_KEY, BASIC_AUTH_USER, BASIC_AUTH_PASSWORD   opsional, lihat README "Pengamanan API"
 #   AGENT_DAILY_LIMIT, GEMINI_MODEL, GEMINI_FALLBACK_MODELS   opsional; kosong = default di pipeline/config.py
-# Isi variabel di atas di file .env (tidak di-commit). Hanya variabel ini yang diteruskan ke container,
+# Daftar lengkap + penjelasan: .env.docker.example (cp .env.docker.example .env). Hanya variabel ini yang diteruskan ke container,
 # jadi .env pengembangan (DATABASE_URL ke localhost, dll.) tidak mengganggu bundel.
 # Saat pertama menyala, scheduler mengisi DB dari sumber data dan membangun RAG; tunggu beberapa menit.
 name: siaga-nusa
