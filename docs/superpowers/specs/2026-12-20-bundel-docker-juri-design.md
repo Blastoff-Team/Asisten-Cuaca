@@ -51,7 +51,8 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 - nginx dibuang: FastAPI menyajikan `web/` sendiri (`SERVE_WEB=true`, `api/main.py:716`) dan sudah punya Basic auth
   (`api/main.py:106`).
 - Rahasia lewat interpolasi `${VAR:-}` di `environment:`, bukan `env_file:`.
-- Image juri dikunci ke tag rilis (`v1.0`), bukan `latest`.
+- Selama pengembangan compose memakai tag `development` (bukan `latest`). Tag rilis untuk juri diputuskan tim nanti;
+  saat itu default di compose diganti ke tag tersebut.
 - Job harian dijalankan sebelum RAG saat mulai, dan dicoba ulang dengan jeda 1/2/4/8 menit kalau gagal.
 - Spek laptop juri mengikuti bagian Kebutuhan minimum di README.
 - **Kunci Gemini untuk juri:** satu kunci khusus (dibuat baru di Google AI Studio, bukan kunci pribadi anggota tim),
@@ -73,9 +74,9 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 | `app` | kustom | `uvicorn api.main:app --host 0.0.0.0 --port 8010`, `ports: 8010:8010`, healthcheck `/health` |
 
 Dua service kustom berbagi blok `x-app` (anchor YAML):
-- `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-v1.0}` (dikunci ke tag rilis, lihat workflow), **tanpa `build:`** (keputusan pembangun): kalau ada
+- `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-development}` (diganti ke tag rilis pilihan tim saat rilis, lihat workflow), **tanpa `build:`** (keputusan pembangun): kalau ada
   `build:`, pull yang gagal (mis. package masih private) diam-diam berubah jadi build di mesin juri. Cadangan build
-  ditulis di README sebagai satu perintah `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:v1.0 .`.
+  ditulis di README sebagai satu perintah `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:<tag di compose> .`.
 - `environment:` `DATABASE_URL` (ke `db`), `QDRANT_URL=http://qdrant:6333`, `KNOWLEDGE_DIR=/app/data/panduan`,
   `GEMINI_API_KEY: ${GEMINI_API_KEY:-}`, `API_KEY: ${API_KEY:-}`, `BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}`.
 - volume `appdata:/app/data` (PDF panduan + cache model embedding fastembed, diunduh sekali, dipakai kedua container).
@@ -107,8 +108,8 @@ karena repo dan image public dan data mentah tidak boleh ikut). Model A memakai 
   `models/`, `docker/`, `pyproject.toml`; untuk uji sebelum rilis), plus `workflow_dispatch`.
 - `docker/setup-qemu-action` + `setup-buildx-action` + `login-action` (GHCR, `GITHUB_TOKEN`) + `metadata-action` + `build-push-action`.
 - Platform `linux/amd64,linux/arm64`, cache `type=gha`.
-- Tag image: `v1.0` (dan seterusnya) dari tag git, `development` dari branch `development`, `sha-<pendek>` dari keduanya.
-- Rilis untuk juri: ubah default `SIAGA_TAG` di compose ke versi baru, merge ke `main`, buat tag git `v1.0` di commit itu,
+- Tag image: nama tag git apa adanya (mis. `v1.0`, nama final dipilih tim), `development` dari branch `development`, `sha-<pendek>` dari keduanya.
+- Rilis untuk juri (setelah tim menyetujui nama tag): ubah default `SIAGA_TAG` di compose ke tag itu, merge ke `main`, buat tag git yang sama di commit itu,
   tunggu workflow hijau, lalu uji pull dari clone baru. Image versi yang sudah dirilis tidak berubah walau `main` terus
   bergerak.
 - `permissions: contents: read, packages: write`.
