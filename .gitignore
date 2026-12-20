@@ -39,3 +39,8 @@ Thumbs.db
 .vscode/
 .idea/
 .neon
+
+# Claude Code (konfigurasi pribadi)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
