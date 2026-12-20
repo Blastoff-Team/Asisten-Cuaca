@@ -51,8 +51,10 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 - nginx dibuang: FastAPI menyajikan `web/` sendiri (`SERVE_WEB=true`, `api/main.py:716`) dan sudah punya Basic auth
   (`api/main.py:106`).
 - Rahasia lewat interpolasi `${VAR:-}` di `environment:`, bukan `env_file:`.
-- Selama pengembangan compose memakai tag `development` (bukan `latest`). Tag rilis untuk juri diputuskan tim nanti;
-  saat itu default di compose diganti ke tag tersebut.
+- Satu package GHCR, beberapa tag: `latest` (dari `main`), `development` (dari `development`), tag rilis, `sha-<pendek>`.
+- Default compose `latest` sampai tim menyetujui tag rilis untuk juri; saat itu default diganti ke tag tersebut.
+- Lingkungan uji tim jalan di **Coolify** memakai `docker-compose.yml` yang sama dengan env `SIAGA_TAG=development`
+  (Coolify hanya pull, tidak build). Tidak ada file compose kedua.
 - Job harian dijalankan sebelum RAG saat mulai, dan dicoba ulang dengan jeda 1/2/4/8 menit kalau gagal.
 - Spek laptop juri mengikuti bagian Kebutuhan minimum di README.
 - **Kunci Gemini untuk juri:** satu kunci khusus (dibuat baru di Google AI Studio, bukan kunci pribadi anggota tim),
@@ -74,7 +76,7 @@ PostGIS memang dipakai (`GEOMETRY` di `sql/schema.sql:141`, `:209`), jadi `postg
 | `app` | kustom | `uvicorn api.main:app --host 0.0.0.0 --port 8010`, `ports: 8010:8010`, healthcheck `/health` |
 
 Dua service kustom berbagi blok `x-app` (anchor YAML):
-- `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-development}` (diganti ke tag rilis pilihan tim saat rilis, lihat workflow), **tanpa `build:`** (keputusan pembangun): kalau ada
+- `image: ghcr.io/abdurraghibss/siaga-nusa:${SIAGA_TAG:-latest}` (diganti ke tag rilis pilihan tim saat rilis; Coolify mengisi `SIAGA_TAG=development`), **tanpa `build:`** (keputusan pembangun): kalau ada
   `build:`, pull yang gagal (mis. package masih private) diam-diam berubah jadi build di mesin juri. Cadangan build
   ditulis di README sebagai satu perintah `docker build -f docker/Dockerfile -t ghcr.io/abdurraghibss/siaga-nusa:<tag di compose> .`.
 - `environment:` `DATABASE_URL` (ke `db`), `QDRANT_URL=http://qdrant:6333`, `KNOWLEDGE_DIR=/app/data/panduan`,
@@ -104,11 +106,14 @@ karena repo dan image public dan data mentah tidak boleh ikut). Model A memakai 
 
 ### `.github/workflows/image.yml` (baru)
 
-- Pemicu: push tag `v*` (image untuk juri), push ke `development` (filter path: `api/`, `pipeline/`, `web/`, `sql/`,
-  `models/`, `docker/`, `pyproject.toml`; untuk uji sebelum rilis), plus `workflow_dispatch`.
+- Pemicu: push ke `main` dan `development` (filter path: `api/`, `pipeline/`, `web/`, `sql/`, `models/`, `docker/`,
+  `pyproject.toml`), push tag `v*`, plus `workflow_dispatch`.
 - `docker/setup-qemu-action` + `setup-buildx-action` + `login-action` (GHCR, `GITHUB_TOKEN`) + `metadata-action` + `build-push-action`.
-- Platform `linux/amd64,linux/arm64`, cache `type=gha`.
-- Tag image: nama tag git apa adanya (mis. `v1.0`, nama final dipilih tim), `development` dari branch `development`, `sha-<pendek>` dari keduanya.
+- Platform: `main` dan tag rilis `linux/amd64,linux/arm64` (juri bisa memakai Mac M-series); `development` hanya
+  `linux/amd64` supaya cepat (server Coolify amd64). Cache `type=gha`.
+- Tag image: `latest` dari `main`, `development` dari `development`, nama tag git apa adanya untuk rilis (mis. `v1.0`,
+  nama final dipilih tim), dan `sha-<pendek>` untuk semuanya.
+- Redeploy Coolify setelah workflow `development` hijau: manual dulu (webhook Coolify bukan lingkup PR ini).
 - Rilis untuk juri (setelah tim menyetujui nama tag): ubah default `SIAGA_TAG` di compose ke tag itu, merge ke `main`, buat tag git yang sama di commit itu,
   tunggu workflow hijau, lalu uji pull dari clone baru. Image versi yang sudah dirilis tidak berubah walau `main` terus
   bergerak.
@@ -137,6 +142,10 @@ compose hanya membaca `GEMINI_API_KEY`, `API_KEY`, `BASIC_AUTH_PASSWORD`.
   sebagai server publik, perlu reverse proxy yang menimpa header itu.
 - `mlflow==3.18.0` + `xgboost` di arm64 Python 3.13 belum dicoba.
 - Penyimpanan GHCR: package public gratis tanpa batas penyimpanan, jadi menumpuk tag `sha-*` tidak masalah.
+- Tag `development` hanya amd64: anggota tim dengan Mac M-series yang menjalankan `SIAGA_TAG=development` lokal
+  akan gagal pull; mereka memakai `latest` atau build lokal.
+- Deploy Coolify bersifat publik: periksa apakah proxy Coolify (Traefik) menimpa header `X-Real-IP` sebelum batas per IP
+  diandalkan, dan pertimbangkan `BASIC_AUTH_PASSWORD`.
 - Coba ulang berhenti setelah 15 menit; gangguan sumber data yang lebih lama tetap membuat panel kosong sampai 05.30 berikutnya.
 - `app` dan `scheduler` bisa mengunduh model fastembed ke volume yang sama bersamaan pada run pertama
   (diterima: `app` baru memuat model saat ada pertanyaan yang memakai RAG).
