@@ -200,19 +200,19 @@ uvicorn api.main:app --reload --port 8010  # API + dasbor sekaligus
 python scripts/uji_injeksi.py --seed-db    # uji prompt injection ke agen yang sedang jalan
 ```
 
-Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu pg_cron Supabase, karena cron GitHub sendiri hanya jalan ±3 kali sehari) ([`snapshot.yml`](.github/workflows/snapshot.yml)) ke branch [`data-snapshots`](https://github.com/AbdurraghibSS/SIAGA-NUSA/tree/data-snapshots), karena BMKG tidak menyediakan arsip prakiraan. `pipeline.run sync` mengambil branch itu.<br>
-*Forecast snapshots are collected by GitHub Actions hourly (triggered by Supabase pg_cron, since GitHub cron alone runs only ±3 times a day) into the `data-snapshots` branch, because BMKG keeps no forecast archive. `pipeline.run sync` pulls that branch.*
+Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu fungsi terjadwal Neon, karena cron GitHub sendiri hanya jalan ±3 kali sehari) ([`snapshot.yml`](.github/workflows/snapshot.yml)) ke branch [`data-snapshots`](https://github.com/AbdurraghibSS/SIAGA-NUSA/tree/data-snapshots), karena BMKG tidak menyediakan arsip prakiraan. `pipeline.run sync` mengambil branch itu.<br>
+*Forecast snapshots are collected by GitHub Actions hourly (triggered by a Neon scheduled function, since GitHub cron alone runs only ±3 times a day) into the `data-snapshots` branch, because BMKG keeps no forecast archive. `pipeline.run sync` pulls that branch.*
 
 ### ☁️ Deploy gratis tanpa kartu kredit · *Free deployment, no credit card*
 
 | Bagian | Layanan | Isi |
 |---|---|---|
 | Dasbor + API + agen | **Vercel Hobby** (region `sin1`) | `api.main:app` sebagai satu Vercel Function ([`vercel.json`](vercel.json), `[tool.vercel]` di `pyproject.toml`); `web/` disajikan CDN |
-| PostGIS | **Supabase Free** (Singapore) | Migrasi sekali: [`scripts/migrate_db.py`](scripts/migrate_db.py); Vercel lewat transaction pooler (NullPool, tanpa prepared statement) |
+| PostGIS | **Neon Free** (Singapura, `ap-southeast-1`) | Dipindah dari Supabase dengan [`scripts/migrate_db.py`](scripts/migrate_db.py) lewat koneksi langsung (host tanpa `-pooler`). Vercel memakai host `-pooler` (NullPool, tanpa prepared statement). Database tidur saat tidak dipakai; jatah gratis 100 CU-jam/bulan menentukan seberapa sering job boleh jalan |
 | RAG | **Qdrant Cloud Free** + Cloud Inference | Embedding `multilingual-e5-small` + `qdrant/bm25` dihitung server Qdrant, jadi API tidak memuat model (hybrid tetap 7/8 di top-3) |
-| Penjadwal | **GitHub Actions**, dipicu **pg_cron Supabase** | [`snapshot.yml`](.github/workflows/snapshot.yml) tiap jam, [`alerts.yml`](.github/workflows/alerts.yml) tiap 15 menit, [`daily.yml`](.github/workflows/daily.yml) 05.30 WIB (Model A dari salinan [`models/`](models/)). Cron GitHub sering melewatkan jadwal, jadi [`sql/supabase_cron.sql`](sql/supabase_cron.sql) memanggil `workflow_dispatch` tepat waktu; `schedule:` GitHub tetap jadi cadangan untuk snapshot dan alerts (tidak untuk `daily.yml`, supaya job berat tidak jalan dua kali) |
+| Penjadwal | **GitHub Actions**, dipicu **Neon Functions** | [`snapshot.yml`](.github/workflows/snapshot.yml) tiap jam (menit ke-17), [`alerts.yml`](.github/workflows/alerts.yml) tiap 30 menit (bukan 15, supaya jatah komputasi Neon cukup), [`daily.yml`](.github/workflows/daily.yml) 05.30 WIB (Model A dari salinan [`models/`](models/)). Cron GitHub sering melewatkan jadwal, jadi fungsi `jadwal` di [`neon/`](neon/) memanggil `workflow_dispatch` tepat waktu; `schedule:` GitHub tetap jadi cadangan. Saat ini jadwal produksi berjalan di repo SIAGA-NUSA; di repo tim ini workflow hanya dipicu manual sampai produksi dipindah ke sini |
 
-Environment Vercel: `DATABASE_URL` (transaction pooler), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_CLOUD_INFERENCE=true`, `GEMINI_API_KEY`, dan opsional `BASIC_AUTH_PASSWORD` (login sederhana). Secret GitHub Actions: `DATABASE_URL` (session pooler), `QDRANT_URL`, `QDRANT_API_KEY`. Pemicu jadwal: isi `GITHUB_DISPATCH_TOKEN` (fine-grained PAT, repo ini saja, izin *Actions: read & write*) di `.env`, lalu `python scripts/setup_supabase_cron.py --test` (token disimpan di Supabase Vault; `--check` untuk memantau). Bundel Docker untuk menjalankan lokal (dan Coolify); eksperimen MLflow dijalankan dari clone repo.
+Environment Vercel: `DATABASE_URL` (host Neon `-pooler`), `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_CLOUD_INFERENCE=true`, `GEMINI_API_KEY`, dan opsional `BASIC_AUTH_PASSWORD` (login sederhana). Secret GitHub Actions: `DATABASE_URL` (koneksi langsung Neon, di `.env` bernama `DATABASE_URL_UNPOOLED`), `QDRANT_URL`, `QDRANT_API_KEY`. Pemicu jadwal: isi `GITHUB_DISPATCH_TOKEN` (fine-grained PAT, repo produksi saja, izin *Actions: read & write*) di `.env`, lalu `cd neon && npm ci && neon deploy --env ../.env`; `neon triggers list` untuk memantau, lihat [`neon/README.md`](neon/README.md). Skrip Supabase lama ([`sql/supabase_cron.sql`](sql/supabase_cron.sql), [`scripts/setup_supabase_cron.py`](scripts/setup_supabase_cron.py)) tidak dipakai lagi. Bundel Docker untuk menjalankan lokal (dan Coolify); eksperimen MLflow dijalankan dari clone repo.
 
 ### 🔁 Alur data · *Data flow*
 
@@ -268,7 +268,7 @@ Hemat kuota Gemini gratis · *Free-tier quota*: (1) pertanyaan pembuka yang sama
 | Model dilatih, jadi artefak, dievaluasi dengan split yang benar, dipakai app | Split waktu latih/validasi/uji, PR-AUC/F1/Brier + bootstrap. Model A `@champion` dipanggil job `predict` → `/api/rain-outlook`, dasbor, dan tool agen. [`notebooks/04`](notebooks/04_model_a_hujan.ipynb) |
 | Agen memutuskan kapan retrieval, jawaban grounded dengan sumber | Gemini function calling memilih dari 10 tool; RAG hanya salah satu tool. Jawaban membawa label sumber, judul, penerbit, dan halaman panduan |
 | `docker compose up` dari clean clone | [`docker-compose.yml`](docker-compose.yml): image aplikasi dari GHCR ([`image.yml`](.github/workflows/image.yml)) + PostGIS + Qdrant; scheduler mengisi data sendiri. Lihat [Dari clean clone](#dari-clean-clone-juri--from-a-clean-clone-judges) |
-| Live di URL publik | Vercel + Supabase + Qdrant Cloud, lihat [Deploy](#%EF%B8%8F-deploy-gratis-tanpa-kartu-kredit--free-deployment-no-credit-card) |
+| Live di URL publik | Vercel + Neon + Qdrant Cloud, lihat [Deploy](#%EF%B8%8F-deploy-gratis-tanpa-kartu-kredit--free-deployment-no-credit-card) |
 | Banyak run MLflow + model terbaik diregistrasi | 16 run di 2 eksperimen, `siaganusa-hujan` v1 `@champion`. [`docs/eksperimen-mlflow.md`](docs/eksperimen-mlflow.md) |
 | Uji prompt injection nyata + pertahanan terdokumentasi | 11 serangan ke agen sungguhan, sebelum dan sesudah perbaikan. [`scripts/uji_injeksi.py`](scripts/uji_injeksi.py), [`tests/unit/test_injection_defense.py`](tests/unit/test_injection_defense.py) |
 
@@ -306,7 +306,7 @@ Proyek ini sedang dikembangkan (30 Oktober – 23 Desember 2026).<br>
 - [x] Halaman Tanya dengan "Lihat langkah agen" · *Ask page with agent steps*
 - [ ] Laporan situasi otomatis · *Automatic situation report*
 - [x] `docker compose up` dari clean clone tanpa langkah manual ([#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)) · *`docker compose up` from a clean clone, no manual steps*
-- [x] Deploy gratis: Vercel + Supabase + Qdrant Cloud + GitHub Actions · *Free deployment*
+- [x] Deploy gratis: Vercel + Neon + Qdrant Cloud + GitHub Actions · *Free deployment*
 - [ ] Deploy Azure VM (opsional) · *Azure VM deployment (optional)*
 - [x] Uji keamanan prompt injection ([`scripts/uji_injeksi.py`](scripts/uji_injeksi.py)) · *Prompt injection security testing*
 - [ ] Halaman chat AI tersendiri ([#35](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/35)) · *Dedicated AI chat page*
