@@ -329,6 +329,11 @@ def main(argv: list[str] | None = None) -> int:
     jobs = ALL if "all" in args.jobs else args.jobs
     if "init" not in jobs:
         db.init_db()  # tabel ingest_runs harus ada sebelum job lain mencatat dirinya
+    return 1 if run_jobs(jobs) else 0
+
+
+def run_jobs(jobs: list[str]) -> list[str]:
+    """Jalankan job berurutan dan kembalikan nama job yang gagal (dipakai scheduler untuk coba ulang)."""
     failed = []
     for name in jobs:
         try:
@@ -338,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
             failed.append(name)
     if failed:
         log.error("gagal: %s", ", ".join(failed))
-    return 1 if failed else 0
+    return failed
 
 
 if __name__ == "__main__":
