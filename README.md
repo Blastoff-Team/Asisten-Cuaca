@@ -44,7 +44,7 @@
 | 🌧️ **Model A — Rainfall Prediction** | Memprediksi peluang hujan **sedang–lebat (≥20 mm/hari)** esok hari, mengikuti kategori intensitas hujan BMKG.<br>*Predicts the probability of **moderate-to-heavy rain (≥20 mm/day)** tomorrow, following BMKG's rainfall intensity categories.* |
 | 🌊 **Model B — Flood Occurrence Prediction** | Memprediksi peluang banjir per kecamatan Jabodetabek pada H+1, **bila lolos uji kelayakan data** di minggu ke-2.<br>*Predicts the probability of flooding per Jabodetabek district on the next day, **if it passes the data go/no-go gate** in week 2.* |
 | 🤖 **SIAGA NUSA AI Agent** | Agen Gemini yang memilih tool sendiri, menjawab langsung, atau menolak, tanpa pernah mengarang angka.<br>*A Gemini agent that picks its own tools, answers directly, or declines, without ever inventing numbers.* |
-| 🖥️ **Antarmuka · *Interface*** | Web (HTML/JS) yang disajikan FastAPI: Dasbor (cuaca di atas "garis air", laporan banjir di bawahnya), Peta cuaca (animasi hujan per jam + radar + laporan banjir), Status, dan widget Tanya di kanan bawah.<br>*Web app (HTML/JS) served by FastAPI: Dashboard, Weather map (hourly rain animation + radar + flood reports), Status, and an Ask widget in the bottom-right corner.* |
+| 🖥️ **Antarmuka · *Interface*** | Web (HTML/JS) yang disajikan FastAPI: Dasbor (cuaca di atas "garis air", laporan banjir di bawahnya), Peta cuaca (animasi hujan per jam + radar + laporan banjir), Status, serta halaman Tanya untuk mengobrol dengan agen.<br>*Web app (HTML/JS) served by FastAPI: Dashboard, Weather map (hourly rain animation + radar + flood reports), Status, and a dedicated Ask page.* |
 
 ### 🏷️ Setiap informasi berlabel sumber · *Every answer is source-labelled*
 
@@ -303,7 +303,7 @@ Proyek ini sedang dikembangkan (30 Oktober – 23 Desember 2026).<br>
 - [x] Peringatan dini cuaca BMKG (nowcast CAP + PostGIS) di dasbor, peta, dan agen · *BMKG nowcast warnings in dashboard, map, and agent*
 - [ ] Model B (bila lolos *gate*) · *Model B (if it passes the gate)*
 - [x] Agen Gemini + 10 tool + RAG panduan resmi di Qdrant · *Gemini agent + 10 tools + RAG on official guides in Qdrant*
-- [x] Widget Tanya di dasbor dengan "Lihat langkah agen" · *Ask widget with agent steps*
+- [x] Halaman Tanya dengan "Lihat langkah agen" · *Ask page with agent steps*
 - [ ] Laporan situasi otomatis · *Automatic situation report*
 - [x] `docker compose up` dari clean clone tanpa langkah manual ([#34](https://github.com/AbdurraghibSS/Asisten-Cuaca/issues/34)) · *`docker compose up` from a clean clone, no manual steps*
 - [x] Deploy gratis: Vercel + Supabase + Qdrant Cloud + GitHub Actions · *Free deployment*
