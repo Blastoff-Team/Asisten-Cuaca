@@ -26,8 +26,10 @@
 html, body { background: var(--water); color: var(--ink); margin: 0; }
 body { font-family: var(--text); font-size: 16px; line-height: 1.55; font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
-.warn-legend { display: none; font-size: 13px; margin: 6px 0 0; }
-@media (max-width: 600px) { .warn-legend { display: block; } }
+.warn-legend, .note-sm { font-size: 13px; margin: 6px 0 0; }
+.sec-head { margin-top: 28px; }
+.sec-head.lead { margin-bottom: 8px; }
+.sec-head .muted { font-size: 13px; }
 h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: .005em; }
 p { margin: 0; }
 a { color: inherit; }
@@ -357,7 +359,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
             <div>
               <div class="scale"><i></i><i></i><i></i><i></i><i></i><span class="marker" id="marker" style="left:0"></span></div>
               <div class="scale-labels"><span><b>Ringan</b>0,5–20</span><span><b>Sedang</b>20–50</span><span><b>Lebat</b>50–100</span><span><b>Sangat lebat</b>100–150</span><span><b>Ekstrem</b>&gt;150 mm</span></div>
-              <p class="muted" style="font-size:13px;margin:6px 0 0">Milimeter (mm) = tinggi air hujan yang terkumpul. Total di sini untuk 24 jam.</p>
+              <p class="muted note-sm">Milimeter (mm) = tinggi air hujan yang terkumpul. Total di sini untuk 24 jam.</p>
             </div>
             <div class="chance" id="chance" title="Kemungkinan besok turun hujan sedang sampai lebat. Bukan kemungkinan turun hujan sama sekali.">
               <strong id="chanceNum">–</strong>
@@ -381,11 +383,11 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
             <span><svg class="key" width="18" height="10" aria-hidden="true"><line x1="0" y1="5" x2="18" y2="5" stroke="var(--ink)" stroke-width="2"/></svg><span id="legPrev">Prakiraan sebelumnya</span></span>
             <span>Batang makin panjang = hujan makin deras</span>
           </div>
-          <div class="river-head" style="margin-top:28px"><h3 id="bmkgTitle">Prakiraan BMKG</h3><span class="tag t-resmi" id="bmkgTag"><b>Resmi</b></span></div>
+          <div class="river-head sec-head"><h3 id="bmkgTitle">Prakiraan BMKG</h3><span class="tag t-resmi" id="bmkgTag"><b>Resmi</b></span></div>
           <div class="bmkg" id="bmkg"></div>
         </div>
 
-        <div class="river-head" style="margin:28px 0 8px"><h3>Prakiraan hujan di 8 kota</h3><span class="muted" style="font-size:13px">24 jam ke depan · Open-Meteo</span></div>
+        <div class="river-head sec-head lead"><h3>Prakiraan hujan di 8 kota</h3><span class="muted">24 jam ke depan · Open-Meteo</span></div>
         <div class="others" id="others"></div>
       </div>
 
@@ -470,7 +472,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     <div class="flood-grid">
       <div>
         <div class="map" id="map"></div>
-        <p class="map-note">Tiap kotak = satu daerah seluas sekitar 5,5 km. Makin gelap warna cokelatnya, makin sering daerah itu dilaporkan banjir. Titik kuning = laporan terbaru. Garis sungai Ciliwung dan Cisadane disederhanakan. <span class="tag t-warga"><b>PetaBencana</b> belum terverifikasi</span></p>
+        <p class="map-note">Tiap kotak = satu daerah seluas sekitar 5,5 km. Makin terang warna cokelatnya, makin sering daerah itu dilaporkan banjir. Titik kuning = laporan terbaru. Garis sungai Ciliwung dan Cisadane disederhanakan. <span class="tag t-warga"><b>PetaBencana</b> belum terverifikasi</span></p>
       </div>
       <div>
         <div class="ranking-head"><h3>Laporan banjir terbanyak</h3><span class="tag t-warga"><b>Laporan warga</b> 12 bulan terakhir</span></div>
@@ -623,7 +625,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
   const RISK_MEANING = { Rendah: 'Saat ini belum ada tanda kuat akan banjir. Tetap cek lagi bila hujan turun lama.', Sedang: 'Ada tanda yang perlu diwaspadai. Pantau cuaca dan info dari BMKG atau BPBD.', Tinggi: 'Banyak tanda mengarah ke banjir. Siapkan barang penting dan ikuti arahan BPBD.' };
   // pts = sumbangan ke skor 0–100 (bobot × skor komponen), jadi komponen berbobot kecil tidak tampak "menambah banyak".
   const effect = (pts) => pts < 1 ? 'Tidak menambah risiko' : pts < 10 ? 'Menambah sedikit' : pts < 20 ? 'Menambah cukup banyak' : 'Menambah banyak';
-  const COMP_NAME = { rain_72h: 'Hujan 3 hari terakhir', forecast: 'Prakiraan hujan hari ini', river: 'Aliran sungai', flood_freq: 'Seberapa sering dilaporkan banjir' };
+  const COMP_NAME = { rain_72h: 'Hujan 3 hari terakhir', forecast: 'Prakiraan hujan 24 jam ke depan', river: 'Aliran sungai', flood_freq: 'Seberapa sering dilaporkan banjir' };
   const pct = (p) => p == null ? '–' : (p < 0.01 ? '<1' : Math.round(p * 100)) + '%';
   function renderChance(slug) {
     const r = rain[slug];
@@ -1005,10 +1007,9 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     const maxN = Math.max(1, ...fl.cells.map((k) => k.n));
     fl.cells.forEach((k) => {
       if (k.lon < BBOX.lonMin || k.lon > BBOX.lonMax || k.lat < BBOX.latMin || k.lat > BBOX.latMax) return;
-      const t = Math.sqrt(k.n / maxN);
-      // makin tua = makin banyak laporan
-      const rgb = [[240, 154], [221, 63], [184, 18]].map(([a, b]) => Math.round(a + (b - a) * t));
-      const r = el('rect', { class: 'cell', x: X(k.lon - .025) + 1.5, y: Y(k.lat + .025) + 1.5, width: cs - 3, height: cs - 3, rx: 3, fill: `rgb(${rgb.join(',')})` }, s);
+      // latar peta gelap: makin banyak laporan = makin terang (kontras ±1,6:1 sampai 4,8:1)
+      const op = 0.3 + 0.65 * Math.sqrt(k.n / maxN);
+      const r = el('rect', { class: 'cell', x: X(k.lon - .025) + 1.5, y: Y(k.lat + .025) + 1.5, width: cs - 3, height: cs - 3, rx: 3, fill: css('--mud'), 'fill-opacity': op.toFixed(2) }, s);
       r.addEventListener('mousemove', (e) => showTip(e, `<b>${k.n} laporan</b> dalam 12 bulan`));
       r.addEventListener('mouseleave', hideTip);
     });
@@ -1016,7 +1017,8 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     [CILIWUNG, CISADANE].forEach((p) => el('path', { d: path(p), fill: 'none', stroke: css('--rain'), 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: .85 }, s));
     fl.recent.forEach((rp) => {
       if (rp.lon < BBOX.lonMin || rp.lon > BBOX.lonMax || rp.lat < BBOX.latMin || rp.lat > BBOX.latMax) return;
-      const c = el('circle', { cx: X(rp.lon), cy: Y(rp.lat), r: 3.5, fill: css('--src-warga'), stroke: css('--water'), 'stroke-width': 1.5, style: 'cursor:pointer' }, s);
+      el('circle', { cx: X(rp.lon), cy: Y(rp.lat), r: 3.5, fill: css('--src-warga'), stroke: css('--water'), 'stroke-width': 1.5 }, s);
+      const c = el('circle', { cx: X(rp.lon), cy: Y(rp.lat), r: 10, fill: 'transparent', style: 'cursor:pointer' }, s);  // area sentuh
       c.addEventListener('mousemove', (e) => showTip(e, `<b>${shortDate(rp.created_at)}, ${hhmm(rp.created_at)}</b> · ${esc(rp.region)}<br>${esc((rp.text || '').slice(0, 140))}<br>Laporan warga, belum terverifikasi`));
       c.addEventListener('mouseleave', hideTip);
     });
