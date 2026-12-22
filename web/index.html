@@ -615,7 +615,8 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
   const tenth = (p) => p == null ? '–' : p < 0.1 ? '<1/10' : Math.min(10, Math.round(p * 10)) + '/10';
   const rainWord = (c) => !c ? 'Belum ada data' : c === 'tidak hujan' ? 'Tidak hujan' : 'Hujan ' + c;
   const RISK_MEANING = { Rendah: 'Saat ini belum ada tanda kuat akan banjir. Tetap cek lagi bila hujan turun lama.', Sedang: 'Ada tanda yang perlu diwaspadai. Pantau cuaca dan info dari BMKG atau BPBD.', Tinggi: 'Banyak tanda mengarah ke banjir. Siapkan barang penting dan ikuti arahan BPBD.' };
-  const effect = (v) => v <= 0 ? 'Tidak menambah risiko' : v < 0.4 ? 'Menambah sedikit' : v < 0.75 ? 'Menambah cukup banyak' : 'Menambah banyak';
+  // pts = sumbangan ke skor 0–100 (bobot × skor komponen), jadi komponen berbobot kecil tidak tampak "menambah banyak".
+  const effect = (pts) => pts < 1 ? 'Tidak menambah risiko' : pts < 10 ? 'Menambah sedikit' : pts < 20 ? 'Menambah cukup banyak' : 'Menambah banyak';
   const COMP_NAME = { rain_72h: 'Hujan 3 hari terakhir', forecast: 'Perkiraan hujan hari ini', river: 'Aliran sungai', flood_freq: 'Seberapa sering dilaporkan banjir' };
   const pct = (p) => p == null ? '–' : (p < 0.01 ? '<1' : Math.round(p * 100)) + '%';
   function renderChance(slug) {
@@ -623,13 +624,14 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     const lvl = $('#chanceLvl');
     if (!r) {
       $('#chanceNum').textContent = '–'; lvl.className = 'lvl'; lvl.textContent = 'Belum ada prediksi';
-      $('#chanceTag').innerHTML = '<b>Prediksi SIAGA NUSA</b> belum tersedia'; return;
+      $('#chanceTag').innerHTML = '<b>Prediksi SIAGA NUSA</b> belum tersedia'; $('#chanceTag').title = ''; return;
     }
     const day = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(rainMeta.target_date + 'T12:00:00+07:00'));
     $('#chanceNum').textContent = tenth(r.prob);
     lvl.className = 'lvl lv-' + r.level; lvl.textContent = chanceWord(r.level);
     $('#chanceCap').textContent = `hujan sedang sampai lebat ${rainMeta.stale ? day : 'besok, ' + day}`;
     $('#chanceTag').innerHTML = `<b>Prediksi SIAGA NUSA</b> dibuat ${hhmm(r.issued_at)} WIB${rainMeta.stale ? ' · belum diperbarui untuk besok' : ''}`;
+    $('#chanceTag').title = `Model A v${rainMeta.model_version}: peluang total hujan ≥20 mm (00–24 WIB)`;
     $('#chance').title = `${chanceWord(r.level)}: ${CHANCE_NOTE[r.level]}. Ini bukan kemungkinan turun hujan sama sekali.`;
   }
   const MONTHS = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -671,6 +673,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
       $('#riskScore').textContent = '–'; $('#riskLevel').textContent = 'Belum tersedia'; $('#riskLevel').className = 'lvl';
       $('#riskComps').innerHTML = '<p class="muted">Risiko banjir belum bisa dihitung.</p>';
       $('#riskMeaning').textContent = 'Data belum cukup untuk menilai risiko banjir.';
+      $('#riskTag').title = '';
       return;
     }
     renderGauge(r.score);
@@ -680,16 +683,18 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     $('#riskLevel').className = 'lvl' + (r.level ? ' lv-' + r.level : '');
     $('#riskWhen').textContent = riskAt ? `nilai dari 100 · dihitung ${hhmm(riskAt)} WIB` : 'nilai dari 100';
     $('#riskTag').innerHTML = '<b>Perkiraan SIAGA NUSA</b>';
+    $('#riskTag').title = `Indeks risiko rule-based ${r.method_version.replace('risk-', '')}`;
     const tagCls = { 'DATA MODEL CUACA': 't-model', 'LAPORAN WARGA': 't-warga' };
     const tagTxt = { rain_72h: 'Open-Meteo', forecast: 'Open-Meteo', river: 'GloFAS', flood_freq: 'PetaBencana' };
     $('#riskComps').innerHTML = r.components.map((k) => {
       const tag = `<span class="tag ${tagCls[k.source] || ''}"><b>${tagTxt[k.key] || ''}</b></span>`;
       const name = esc(COMP_NAME[k.key] || k.label);
       if (!k.available) return `<div class="comp off"><span class="cl">${name} ${tag}</span><span class="pts">belum ada data</span></div>`;
+      const max = Math.round(k.weight * 100), pts = Math.round(k.weight * k.score * 100);
       return `<div class="comp"><span class="cl">${name} ${tag}</span>` +
-        `<span class="pts"><small>${effect(k.score)}</small></span>` +
-        `<span class="track" role="img" aria-label="${effect(k.score)}"><i style="width:${k.score * 100}%"></i></span>` +
-        `<details><summary>Lihat angkanya</summary><p>${esc(k.detail)}</p></details></div>`;
+        `<span class="pts"><small>${effect(pts)}</small></span>` +
+        `<span class="track" role="img" aria-label="${effect(pts)}: ${pts} dari maks ${max} poin"><i style="width:${k.score * 100}%"></i></span>` +
+        `<details><summary>Lihat angkanya</summary><p>+${pts} dari maks ${max} poin. ${esc(k.detail)}</p></details></div>`;
     }).join('');
   }
 
@@ -791,7 +796,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     b.push(badge('Laporan warga',r.flood_last_report_at ? `terakhir ${shortDate(r.flood_last_report_at)}` : 'belum ada', ageH(r.flood_last_report_at) > 72 ? 'stale' : ''));
     b.push(!warn ? badge('Peringatan dini BMKG', 'belum ada data', 'off')
       : badge('Peringatan dini BMKG', `${hhmm(warn.last_fetch_at)} · ${warn.n_active_national} aktif se-Indonesia`,
-              warn.stale ? 'stale' : 'official', 'Nowcast BMKG, diperiksa tiap 30 menit'));
+              warn.stale ? 'stale' : 'official', 'Nowcast BMKG, diperiksa tiap 15 menit'));
     const newest = st.sources.map((s) => s.last_fetched_at).filter(Boolean).sort().pop();
     const open = $('#fresh details') && $('#fresh details').open;
     $('#fresh').innerHTML = `<details${open ? ' open' : ''}><summary>${newest ? `Data diperbarui ${ago(newest)}` : 'Data belum tersedia'} · lihat sumber</summary><div class="fresh">${b.join('')}</div></details>`;
@@ -950,7 +955,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
         <span class="cn">${esc(c.city)}</span><span class="mm">${fmt(c.total_24h_mm)}<small>mm hujan</small></span>
         <span class="mini"><i></i><i></i><i></i><i></i><i></i><span class="dot" style="left:${scalePos(c.total_24h_mm) * 100}%"></span></span>
         <span class="sub">${c.category ? cap(c.category === 'tidak hujan' ? 'tidak hujan' : 'hujan ' + c.category) : 'Belum ada data'}${c.peak_at ? ` · puncak ${hhmm(c.peak_at)} ${c.tz_abbr}` : ''}</span>
-        ${rain[c.slug] ? `<span class="sub"><span class="rl" style="--lv:var(${LEVEL_VAR[rain[c.slug].level]})">Hujan deras besok: ${chanceWord(rain[c.slug].level).toLowerCase()}</span></span>` : ''}
+        ${rain[c.slug] ? `<span class="sub"><span class="rl" style="--lv:var(${LEVEL_VAR[rain[c.slug].level]})">Hujan sedang–lebat besok: ${chanceWord(rain[c.slug].level).toLowerCase()}</span></span>` : ''}
         ${risk[c.slug] && risk[c.slug].level ? `<span class="sub"><span class="rl" style="--lv:var(${LEVEL_VAR[risk[c.slug].level]})">Risiko banjir ${risk[c.slug].level.toLowerCase()}</span></span>` : ''}</button>`).join('');
     document.querySelectorAll('.city-row .mini').forEach((m) => m.querySelectorAll('i').forEach((i, n) => { i.style.opacity = shade[n] * .5; }));
     document.querySelectorAll('#cityTabs button').forEach((b, i) => b.addEventListener('click', () => selectCity(i)));
@@ -1146,7 +1151,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
       `<b>${fmt(c.total_24h_mm)} mm</b> dalam 24 jam${c.category ? ` (${c.category === 'tidak hujan' ? 'tidak hujan' : 'hujan ' + c.category})` : ''}<br>` +
       `Pukul ${hhmm(h.valid_at)} ${c.tz_abbr}: ${fmt(h.precip_mm)} mm/jam${h.precip_prob_pct != null ? `, peluang ${Math.round(h.precip_prob_pct)}%` : ''}<br>` +
       `<span style="color:var(--src-resmi)">BMKG sekarang:</span> ${esc(c.bmkg_now || '–')}<br>` +
-      (rain[c.slug] ? `<span style="color:var(--src-pred)">Hujan deras besok:</span> ${chanceWord(rain[c.slug].level).toLowerCase()}<br>` : '') +
+      (rain[c.slug] ? `<span style="color:var(--src-pred)">Hujan sedang–lebat besok:</span> ${chanceWord(rain[c.slug].level).toLowerCase()}<br>` : '') +
       (risk[c.slug] && risk[c.slug].level ? `<span style="color:var(--src-pred)">Risiko banjir:</span> ${risk[c.slug].level.toLowerCase()}<br>` : '') +
       `<button class="pbtn" type="button" data-slug="${c.slug}">Buka di dasbor</button>`;
   }
@@ -1295,6 +1300,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     $('#storm').classList.toggle('short', v === 'status' || v === 'tanya');
     $('#storm').classList.toggle('asking', v === 'tanya');
     fab.hidden = v === 'tanya';
+    if (v === 'tanya' && matchMedia('(pointer: fine)').matches) askInput.focus({ preventScroll: true });
     if (v !== 'peta' && playTimer) { clearInterval(playTimer); playTimer = null; $('#playIcon').setAttribute('d', PLAY); }
     if (v === 'peta') requestAnimationFrame(initMap);
     hideTip();
