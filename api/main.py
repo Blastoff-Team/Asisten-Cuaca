@@ -101,7 +101,7 @@ router = APIRouter(prefix="/api", dependencies=[Depends(security.rate_limit)])
 
 # Basic auth opsional: mengunci SELURUH situs (dasbor + API) selama tahap uji. Kosongkan
 # BASIC_AUTH_PASSWORD untuk membuka dasbor ke publik; pengaman di api/security.py tetap berlaku.
-# Di Docker nginx yang menangani. /health dikecualikan untuk pemantauan; X-API-Key valid juga lolos
+# Berlaku juga di Docker. /health dikecualikan untuk pemantauan; X-API-Key valid juga lolos
 # (skrip/Postman). Catatan Vercel: middleware membuat file statis disajikan dari function, bukan CDN.
 if settings.basic_auth_password:
     import base64
@@ -712,6 +712,6 @@ def refresh(background: BackgroundTasks, full: bool = False) -> dict:
 app.include_router(router)
 
 # Dasbor statis (harus dipasang terakhir supaya tidak menutupi /api).
-# Di Docker dimatikan: container frontend (nginx) yang menyajikan web/.
+# Berlaku juga di Docker (satu container menyajikan API + dasbor).
 if settings.serve_web:
     app.mount("/", StaticFiles(directory=REPO_ROOT / "web", html=True), name="web")

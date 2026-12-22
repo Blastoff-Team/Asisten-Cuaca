@@ -35,7 +35,8 @@ def key_valid(key: str | None) -> bool:
 
 
 def client_ip(request: Request) -> str:
-    # X-Real-IP diisi nginx (Docker) dan edge Vercel, menimpa nilai kiriman klien.
+    # X-Real-IP diisi edge Vercel (menimpa nilai kiriman klien). Tanpa proxy (Docker lokal) klien bisa mengirim header ini
+    # sendiri; untuk deploy publik (mis. Coolify) pastikan proxy menimpanya.
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
