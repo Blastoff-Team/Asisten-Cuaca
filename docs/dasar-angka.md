@@ -252,3 +252,17 @@ Bukan. Level Rendah/Sedang/Tinggi sengaja tidak memakai istilah *Waspada/Siaga/A
 
 Kode: [`pipeline/ingest/bmkg_alerts.py`](../pipeline/ingest/bmkg_alerts.py), `warnings()` di [`api/main.py`](../api/main.py).
 
+
+---
+
+## 9. Data tambahan Model B (prediksi banjir, dalam pengerjaan)
+
+| Angka | Nilai | Asal | Alasan |
+|---|---|---|---|
+| Wilayah kota untuk label banjir | radius **20 km** dari titik kota | ✋ Pilihan tim | `region_code` PetaBencana baru terisi sejak 2023, jadi jarak dipakai untuk semua tahun supaya definisinya sama. 20 km kira-kira mencakup wilayah kota, dan tidak ada dua kota yang tumpang tindih (terdekat Jakarta–Bogor, ±51 km) |
+| Awal riwayat | **2017** | 📊 Dari data | Arsip PetaBencana 2016 hanya berisi 15 laporan banjir |
+| Rata-rata harian kelembapan tanah | sah kalau **≥ 18 jam** ada | ✋ Pilihan tim | Sama dengan aturan agregat non-jumlah di arsip Previous Runs Model A |
+| Kotak CHIRPS | **±0,1°** (±11 km) dari titik kota, rata-rata dan sel tertinggi | ✋ Pilihan tim | Rata-rata mewakili hujan kota, sel tertinggi menangkap hujan lokal deras yang diratakan ERA5 |
+| CHIRPS tidak dipakai untuk prediksi harian | tertinggal **±3 bulan** | 📊 Dari data | Per 23 Des 2026 data terakhir ClimateSERV adalah 30 Sep 2026 |
+
+Kode: [`pipeline/transform/flood_labels.py`](../pipeline/transform/flood_labels.py), [`pipeline/ingest/soil_moisture.py`](../pipeline/ingest/soil_moisture.py), [`pipeline/ingest/chirps.py`](../pipeline/ingest/chirps.py).
