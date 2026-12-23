@@ -5,12 +5,13 @@ diambil 14 Desember 2026. File database tidak di-commit (folder `data/` diabaika
 adalah catatan yang bisa dibaca tanpa menjalankan server. Angka di bawah disalin apa adanya dari MLflow.<br>
 *Export of the SIAGA NUSA MLflow server. The database is not committed, so this page is the readable record.*
 
-Dua eksperimen, 16 run aktif:
+Tiga eksperimen, 30 run aktif (eksperimen `siaganusa-banjir` ditambahkan 23 Desember 2026):
 
 | Eksperimen | Run | Notebook | Hasil |
 |---|:-:|---|---|
 | `siaganusa-hujan` | 8 | [`04_model_a_hujan.ipynb`](../notebooks/04_model_a_hujan.ipynb) | Model A terdaftar: `siaganusa-hujan` v1, alias `@champion` |
 | `siaganusa-indeks-risiko` | 8 | [`03_bobot_indeks_risiko.ipynb`](../notebooks/03_bobot_indeks_risiko.ipynb) | Bobot manual indeks risiko dipertahankan (tidak kalah dari bobot hasil data) |
+| `siaganusa-banjir` | 14 | [`05_model_b_banjir.ipynb`](../notebooks/05_model_b_banjir.ipynb) | Model B ML terdaftar: `siaganusa-banjir` v1, alias `@champion` (dengan catatan, lihat §3) |
 
 ## 1. Model A · peluang hujan ≥20 mm besok (`siaganusa-hujan`)
 
@@ -93,12 +94,59 @@ menguji apakah bobot manual yang dipakai layak, dengan label "ada laporan banjir
 Kesimpulan: bobot hasil data **tidak** lebih baik dari bobot manual (IK selisih memuat nol), dan bobot manual unggul
 untuk hari banjir besar (≥50 laporan). Bobot manual dipertahankan karena lebih mudah dijelaskan ke warga.
 
+## 3. Model B · peluang ada laporan banjir besok (`siaganusa-banjir`)
+
+**Label:** ada ≥1 laporan banjir PetaBencana dalam radius 20 km dari titik kota pada hari target (8 kota). Label tambahan untuk evaluasi: banjir meluas (≥3 sel ±5 km) dan ≥20 laporan.
+**Fitur (25):** hujan hari T dan T−1, hujan teramati sampai T−2 (3/7/14/30 hari, indeks hujan anteseden), kelembapan tanah ERA5-Land (T−6), debit GloFAS, musim, kota.
+Di pelatihan, hujan T dan T−1 diambil dari ERA5. Di **uji realistis**, nilainya diganti prakiraan best_match yang benar-benar terbit pagi T−1.
+
+| Bagian | Periode | Dipakai untuk |
+|---|---|---|
+| Pengembangan | Feb 2017 – Jun 2025 | *leave-one-year-out* per tahun hidrologi Jul–Jun (9 fold) |
+| Uji | Jul 2025 – 17 Des 2026 | **satu kali** di akhir |
+
+**Pembanding:** `risk-v1` (rumus produksi, informasi sama) dan `kota+musim` (regresi logistik yang hanya tahu kota dan bulan). Pembanding kedua perlu karena laporan banjir ada di 41% hari Jakarta, sedangkan di kota lain hanya 2–7%.
+
+### Seleksi model (LOSO, pengembangan)
+
+| Run | PR-AUC | AUC | AUC dalam kota | AUC Jakarta ≥20 |
+|---|:-:|:-:|:-:|:-:|
+| `risk-v1` | 0,146 | 0,678 | 0,593 | 0,684 |
+| `kota-musim` | 0,322 | 0,828 | 0,573 | 0,663 |
+| **`logreg-C0.1`** | **0,374** | **0,836** | **0,620** | **0,752** |
+| `logreg-C1` | 0,374 | 0,836 | 0,620 | 0,751 |
+| `hgb-monoton-d3` | 0,367 | 0,833 | 0,613 | 0,723 |
+| `hgb-bebas-d3` | 0,355 | 0,832 | 0,608 | 0,713 |
+| `hgb-monoton-l15` | 0,362 | 0,833 | 0,615 | 0,730 |
+
+Ablasi (`ablasi-*`): tanpa kelembapan tanah 0,372, tanpa debit 0,373, tanpa prakiraan 0,369, tanpa hujan teramati 0,369. Riset `riset-tambah-chirps`: 0,387 (PR-AUC dalam kota 0,122 → 0,139).
+
+### Run juara di data uji (`champion-logreg-C0.1`)
+
+| Uji realistis, Jul 2025 – Des 2026 | `risk-v1` | `kota+musim` | Model B |
+|---|:-:|:-:|:-:|
+| PR-AUC (ada laporan) | 0,089 | 0,123 | **0,136** |
+| AUC | 0,651 | 0,772 | **0,776** |
+| AUC dalam kota | 0,603 | 0,625 | **0,657** |
+| PR-AUC banjir meluas (16 kejadian) | **0,079** | 0,015 | 0,016 |
+| Brier | – | 0,043 | 0,043 |
+
+Bootstrap per tahun (`bootstrap-per-tahun`, 2.000 sampel, pengembangan): PR-AUC vs `risk-v1` +0,227, IK 95% [+0,171; +0,312]; vs `kota+musim` +0,049 [+0,024; +0,079]; AUC dalam kota vs `risk-v1` +0,033 [−0,015; +0,078].
+
+| Registrasi | |
+|---|---|
+| Nama model | `siaganusa-banjir` v1 (23 Des 2026), alias `@champion` |
+| Tag versi | `threshold_tinggi=0.6118`, `threshold_sedang=0.1906` |
+| Syarat daftar | di uji realistis PR-AUC mengalahkan `risk-v1` **dan** `kota+musim`, dan di pengembangan mengalahkan `risk-v1` (terpenuhi) |
+
+**Catatan:** keunggulan terbesar berasal dari fitur kota. Banjir meluas di data uji lebih baik ditangkap `risk-v1`. Peringatan level Tinggi hanya pernah muncul untuk Jakarta (presisi 60% di pengembangan, 7 dari 19 = 37% di uji), karena laporan Jakarta turun dari 41% hari menjadi 13%. Model belum dipakai aplikasi: job prediksi dan endpoint `/api/flood-outlook` menyusul di #46.
+
 ## Mengulang eksperimen · *Reproducing*
 
 ```bash
 docker compose up -d --build        # db + mlflow + scheduler mengisi data dari API sumber
 pip install -e ".[dev,ml]"
-jupyter lab notebooks/              # jalankan 03 lalu 04; run tercatat di http://127.0.0.1:5000
+jupyter lab notebooks/              # jalankan 03, 04, lalu 05; run tercatat di http://127.0.0.1:5000
 ```
 
-Notebook 04 mendaftarkan versi baru dan memindahkan alias `@champion` hanya kalau model baru mengalahkan pembanding.
+Notebook 05 butuh data mentah tambahan (`docs/data-processing.md` §2.5). Notebook 04 dan 05 mendaftarkan versi baru dan memindahkan alias `@champion` hanya kalau model baru mengalahkan pembanding.

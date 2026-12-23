@@ -127,6 +127,31 @@ GloFAS memakai grid 0,05° (±5,5 km). Sungai kota yang kecil tidak selalu jatuh
 
 Debit GloFAS untuk sungai kecil jauh di bawah debit terukur. Karena itu indeks risiko memakai **persentil terhadap riwayat sel itu sendiri**, bukan angka m³/s. Satu jebakan lain: parameter `timezone=Asia/Jakarta` menggeser nilai satu hari, karena GloFAS menghitung rata-rata per hari UTC. Permintaan dibiarkan dalam UTC.
 
+### 2.5 Data tambahan untuk Model B (prediksi banjir)
+
+Revisi setelah presentasi: Model B (indeks risiko) akan dicoba diganti model machine learning. Notebook 03 menunjukkan dua hambatan, yaitu label yang hanya ada untuk Jakarta (41 hari ≥20 laporan dalam 8 musim) dan hujan ERA5 yang terlalu kasar. Tiga data ditambahkan untuk menjawabnya. Semuanya disimpan sebagai file di `data/raw/` dan belum dimuat ke database: tabelnya baru dibuat setelah notebook memutuskan fitur mana yang dipakai.
+
+| Data | Perintah | File | Untuk |
+|---|---|---|---|
+| Label banjir 8 kota (PetaBencana) | arsip yang sudah ada, `pipeline.transform.flood_labels.city_daily()` | dari `data/raw/petabencana/` | Label: laporan banjir per kota per hari, bukan hanya Jabodetabek |
+| Kelembapan tanah ERA5-Land, 3 lapisan | `python -m pipeline.ingest.soil_moisture --start 2017` | `data/raw/open-meteo/soil_moisture_<tahun>.json` | Fitur: tanah yang sudah jenuh |
+| Hujan CHIRPS v2 (0,05°) | `python -m pipeline.ingest.chirps --start 2017-01-01` | `data/raw/chirps/<kota>_<mean\|max>.json` | Riset: apakah hujan yang lebih tajam menaikkan skor |
+
+**Label 8 kota.** `region_code` baru terisi sejak 2023, jadi wilayah kota ditentukan dari jarak: laporan dalam **20 km** dari titik kota. Penanda latihan dan ledakan laporan dihitung per kota. Hari tanpa laporan diisi 0. Selain jumlah laporan, disimpan `n_cells` (jumlah sel ±5 km yang berlaporan), yang lebih tahan terhadap perbedaan jumlah pengguna antarkota.
+
+**Kelembapan tanah.** ERA5-Land (±9 km) hanya menyediakan variabel ini per jam, jadi dirata-rata per hari WIB (sah kalau ≥18 jam ada). Datanya tertinggal ±5 hari dari hari ini, sama seperti ERA5.
+
+**CHIRPS hanya untuk riset.** CHIRPS final tertinggal ±3 bulan, jadi tidak bisa dipakai untuk prediksi harian. Gunanya untuk menguji di notebook apakah input yang lebih tajam memang membantu. Kalau ya, langkah berikutnya adalah mencari versi yang lebih cepat terbit (CHIRPS Prelim atau IMERG Early). Per kota diambil rata-rata dan nilai sel tertinggi dalam kotak ±0,1°.
+
+**Yang dicoba tapi tidak bisa dipakai:**
+
+| Sumber | Alasan |
+|---|---|
+| BNPB DIBI (kejadian bencana per kab/kota) | Dasbor publik, tetapi tabelnya tidak dibuka untuk pengguna tanpa akun. Perlu diminta resmi ke BNPB |
+| Tinggi muka laut Open-Meteo Marine (rob) | Hanya tersedia untuk beberapa bulan terakhir, belum ada riwayat untuk dilatih |
+| CHIRPS lewat IRI Data Library | Sekarang perlu login. Diganti ClimateSERV |
+| IMERG lewat ClimateSERV | Kosong untuk 2025–2026 |
+
 ---
 
 ## 3. Dua jalur: ELT dan ETL
