@@ -266,3 +266,14 @@ Kode: [`pipeline/ingest/bmkg_alerts.py`](../pipeline/ingest/bmkg_alerts.py), `wa
 | CHIRPS tidak dipakai untuk prediksi harian | tertinggal **±3 bulan** | 📊 Dari data | Per 23 Des 2026 data terakhir ClimateSERV adalah 30 Sep 2026 |
 
 Kode: [`pipeline/transform/flood_labels.py`](../pipeline/transform/flood_labels.py), [`pipeline/ingest/soil_moisture.py`](../pipeline/ingest/soil_moisture.py), [`pipeline/ingest/chirps.py`](../pipeline/ingest/chirps.py).
+
+### Model B v1 (`siaganusa-banjir`, notebook 05)
+
+| Angka | Nilai | Asal | Alasan |
+|---|---|---|---|
+| Target | ada **≥ 1 laporan** banjir dalam radius 20 km, **besok** | ✋ Pilihan tim | Laporan warga adalah satu-satunya label harian untuk 8 kota. Hari dengan ≥ 3 sel dan ≥ 20 laporan hanya dipakai untuk evaluasi |
+| Kelembapan tanah memakai nilai **T−6** | 6 hari | 📊 Dari data | ERA5-Land tertinggal ±5 hari dari hari prediksi (T−1) |
+| Indeks hujan anteseden | bobot **0,85^hari**, 30 hari | ✋ Pilihan tim | Nilai umum di literatur hidrologi. Ablasi menunjukkan kelompok hujan teramati hanya menambah sedikit |
+| Ambang **Tinggi** (peringatan di web) | peluang ≥ **0,612** | 📊 Dari data + ✋ | Presisi 60% di data pengembangan (dipilih tim dari 40/50/60/70%). Di 50%, Jakarta mendapat ±66 peringatan per tahun; di 60%, ±20. Di uji realistis presisinya 37% |
+| Ambang **Sedang** | peluang ≥ **0,191** | 📊 Dari data | F1 tertinggi di data pengembangan |
+| Model | regresi logistik C = 0,1 | 📊 Dari data | PR-AUC LOSO tertinggi dari 5 kandidat |
