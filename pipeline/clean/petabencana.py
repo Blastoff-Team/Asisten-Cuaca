@@ -16,6 +16,7 @@ Aturan ini heuristik; sisa kontaminasi masih mungkin ada.
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 # Kode BPS kab/kota Jabodetabek
@@ -79,6 +80,19 @@ def in_jabodetabek(df: pd.DataFrame) -> pd.Series:
     lon_min, lat_min, lon_max, lat_max = JABODETABEK_BBOX
     in_bbox = df["lon"].between(lon_min, lon_max) & df["lat"].between(lat_min, lat_max)
     return df["region_code"].isin(JABODETABEK_REGION_CODES) | (df["region_code"].isna() & in_bbox)
+
+
+def within_km(df: pd.DataFrame, lat: float, lon: float, radius_km: float) -> pd.Series:
+    """Laporan yang berjarak ≤ `radius_km` dari titik (haversine). Koordinat kosong → False.
+
+    Dipakai label banjir per kota (Model B): `region_code` baru terisi sejak 2023, jadi
+    wilayah kota sebelum itu hanya bisa ditentukan dari koordinat.
+    """
+    lat1, lon1 = np.radians(df["lat"].astype(float)), np.radians(df["lon"].astype(float))
+    lat2, lon2 = np.radians(lat), np.radians(lon)
+    a = np.sin((lat1 - lat2) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon1 - lon2) / 2) ** 2
+    dist = 2 * 6371.0 * np.arcsin(np.sqrt(a))
+    return (dist <= radius_km).fillna(False).astype(bool)
 
 
 def grid_cell(df: pd.DataFrame, deg: float = CELL_DEG) -> pd.Series:
