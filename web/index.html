@@ -27,6 +27,8 @@ html, body { background: var(--water); color: var(--ink); margin: 0; }
 body { font-family: var(--text); font-size: 16px; line-height: 1.55; font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
 .warn-legend, .note-sm { font-size: 13px; margin: 6px 0 0; }
+.warn-legend { display: none; }
+@media (max-width: 600px) { .warn-legend { display: block; } }
 .sec-head { margin-top: 28px; }
 .sec-head.lead { margin-bottom: 8px; }
 .sec-head .muted { font-size: 13px; }
@@ -321,10 +323,16 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
   .scale-labels { font-size: 10.5px; }
   .risk { grid-template-columns: minmax(0, 1fr); }
 }
+/* Banner peringatan prediksi laporan banjir (#47) */
+.flood-banner { background: var(--high); color: var(--paper-ink); padding: 12px max(20px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px)); font-size: 15px; overflow-wrap: anywhere; }
+.flood-banner p { max-width: 1200px; margin: 0 auto; }
+.flood-banner a { color: inherit; font-weight: 700; }
+.flood-banner :focus-visible { outline-color: var(--paper-ink); }
 </style>
 </head>
 <body>
 
+<div class="flood-banner" id="floodBanner" role="alert" hidden></div>
 <header class="storm" id="storm">
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="wrap">
@@ -482,7 +490,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     </div>
 
     <div>
-      <div class="feed-head"><h3>Laporan warga terbaru</h3><span class="tag t-warga" id="feedTag"><b>PetaBencana</b></span></div>
+      <div class="feed-head" id="laporan-warga"><h3>Laporan warga terbaru</h3><span class="tag t-warga" id="feedTag"><b>PetaBencana</b></span></div>
       <div class="feed" id="feed"></div>
     </div>
   </section>
@@ -538,7 +546,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
         <h3 class="h3">Model</h3>
         <ul class="qlist">
           <li><strong style="color:var(--src-pred)">A</strong><span>Peluang hujan ≥20 mm besok<small>Aktif. Regresi logistik terkalibrasi, siaganusa-hujan@champion. Uji 2026: PR-AUC 0,40 vs aturan prakiraan 0,32.</small></span></li>
-          <li><strong style="color:var(--ink-3)">B</strong><span>Peluang laporan banjir per sel H+1<small>Menunggu uji kelayakan data.</small></span></li>
+          <li><strong id="modelBKey" style="color:var(--ink-3)">B</strong><span>Peluang ada laporan banjir besok, per kota<small id="modelBStatus">Belum aktif di server ini.</small></span></li>
           <li><strong style="color:var(--src-pred)">R</strong><span>Indeks risiko banjir rule-based v1<small>Aktif. Empat komponen berbobot, tanpa ML. Rumus di pipeline/risk.py.</small></span></li>
         </ul>
       </div>
@@ -1045,7 +1053,11 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     rows.push(`<tr><td><span class="state st-ok"></span>ERA5 harian</td><td>s.d. ${r.era5_last_date ? shortDate(r.era5_last_date + 'T12:00:00+07:00') : '–'}</td><td class="r">8 dari 8</td><td class="r">–</td><td class="muted">Reanalysis, normal tertinggal ±5 hari</td></tr>`);
     rows.push(`<tr><td><span class="state ${r.river_last_date ? 'st-ok' : 'st-warn'}"></span>GloFAS debit sungai</td><td>s.d. ${r.river_last_date ? shortDate(r.river_last_date + 'T12:00:00+07:00') : '–'}</td><td class="r">8 titik</td><td class="r">–</td><td class="muted">Model hidrologi harian (hari UTC) + prakiraan 7 hari, lewat Open-Meteo Flood API</td></tr>`);
     rows.push(`<tr><td><span class="state ${r.flood_last_report_at ? 'st-ok' : 'st-warn'}"></span>PetaBencana</td><td>${r.flood_last_report_at ? shortDate(r.flood_last_report_at) + ', ' + hhmm(r.flood_last_report_at) + ' WIB' : '–'}<br><small class="muted">laporan banjir Jabodetabek terakhir</small></td><td class="r">–</td><td class="r">–</td><td class="muted">${r.flood_reports_used.toLocaleString('id-ID')} dipakai, ${r.flood_reports_excluded.toLocaleString('id-ID')} disaring (2016–sekarang)</td></tr>`);
-    rows.push(`<tr><td><span class="state st-off"></span>BMKG peringatan dini</td><td>–</td><td class="r">–</td><td class="r">–</td><td class="muted">Belum tersambung</td></tr>`);
+    // Status mengikuti /api/warnings (data yang sama dengan dasbor dan peta).
+    const at = warn && warn.last_fetch_at;
+    rows.push(`<tr><td><span class="state ${!at ? 'st-off' : warn.stale ? 'st-warn' : 'st-ok'}"></span>BMKG peringatan dini</td>` +
+      `<td>${at ? `${shortDate(at)}, ${hhmm(at)} WIB<br><small class="muted">${ago(at)}</small>` : '–'}</td><td class="r">–</td><td class="r">–</td>` +
+      `<td class="muted">${!at ? 'Belum ada data' : `Tersambung · ${warn.n_active_national} peringatan aktif se-Indonesia${warn.stale ? ' · pembacaan terakhir sudah lama' : ''}`}</td></tr>`);
     $('#srcBody').innerHTML = rows.join('');
     $('#jobBody').innerHTML = st.jobs.map((j) => `<tr><td><span class="state ${j.status === 'ok' ? 'st-ok' : j.status === 'running' ? 'st-warn' : 'st-bad'}"></span>${esc(j.job)}</td><td>${j.finished_at ? shortDate(j.finished_at) + ', ' + hhmm(j.finished_at) : 'berjalan'}</td><td class="r">${j.rows_read.toLocaleString('id-ID')}</td><td class="r">${j.rows_loaded.toLocaleString('id-ID')}</td><td class="r">${j.rows_rejected.toLocaleString('id-ID')}</td><td class="muted">${esc(j.detail || '')}</td></tr>`).join('');
     $('#qList').innerHTML = st.quarantine.map((q) => `<li><strong>${q.n}</strong><span>${esc(q.reason.split(': HTTPSConnectionPool')[0])}<small>${esc(q.job)}</small></span></li>`).join('') || '<li><strong>0</strong><span>Belum ada baris yang ditolak</span></li>';
@@ -1323,6 +1335,8 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     if (v === 'tanya' && matchMedia('(pointer: fine)').matches) askInput.focus({ preventScroll: true });
     if (v !== 'peta' && playTimer) { clearInterval(playTimer); playTimer = null; $('#playIcon').setAttribute('d', PLAY); }
     if (v === 'peta') requestAnimationFrame(initMap);
+    // Tautan dari banner: dasbor ditampilkan dulu, baru digulir ke daftar laporan.
+    if (location.hash === '#laporan-warga') requestAnimationFrame(() => $('#laporan-warga').scrollIntoView());
     hideTip();
   }
   window.addEventListener('hashchange', route);
@@ -1344,8 +1358,36 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     api('/api/floods').then(renderFloods).catch((e) => showError('Gagal memuat laporan banjir: ' + e.message));
   }
 
-  route(); scene(); load();
-  setInterval(() => { api('/api/status').then((st) => { renderFresh(st); renderStatus(st); }).catch(() => {}); refreshWarn(); }, 5 * 60 * 1000);
+  /* ---------- peringatan prediksi laporan banjir (#47) ---------- */
+  // ?mock=flood: data tiruan untuk menguji tampilan.
+  function mockFlood() {
+    const d = new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    return { stale: false, target_date: d, cities: [{ location: 'jakarta', city: 'Jakarta', date: d, probability: 0.68, level: 'Tinggi', warning: true, drivers: [] }] };
+  }
+  async function loadFlood() {
+    const box = $('#floodBanner');
+    try {
+      const mock = new URLSearchParams(location.search).get('mock') === 'flood';
+      const data = mock ? mockFlood() : await api('/api/flood-outlook');
+      // Baris Model B di Info teknis hanya berubah oleh data asli, bukan data tiruan.
+      if (!mock && data.cities.length) {
+        $('#modelBKey').style.color = 'var(--src-pred)';
+        $('#modelBStatus').textContent = (data.stale ? 'Aktif, tetapi prediksi belum diperbarui. ' : 'Aktif. ') +
+          'Regresi logistik, siaganusa-banjir@champion. Uji: PR-AUC 0,136 vs tebakan dari kota dan bulan 0,123.';
+      }
+      const hit = data.stale ? [] : data.cities.filter((c) => c.warning);
+      if (!hit.length) { box.hidden = true; return; }
+      const day = new Date(data.target_date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const names = hit.map((c) => `${esc(c.city)} (peluang ${Math.round(c.probability * 100)}%)`).join(', ');
+      box.innerHTML = `<p><b>Kemungkinan besar ada laporan banjir dari warga pada ${day}:</b> ${names}. ` +
+        'Ini perkiraan SIAGA NUSA, bukan peringatan resmi. <a href="#laporan-warga">Lihat laporan banjir terbaru</a>, <a href="https://www.bmkg.go.id" target="_blank" rel="noopener">info BMKG</a> ' +
+        'atau <a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">info BPBD</a>.</p>';
+      box.hidden = false;
+    } catch (e) { box.hidden = true; }
+  }
+
+  route(); scene(); load(); loadFlood();
+  setInterval(() => { api('/api/status').then((st) => { renderFresh(st); renderStatus(st); }).catch(() => {}); refreshWarn(); loadFlood(); }, 5 * 60 * 1000);
 })();
 </script>
 </body>
