@@ -34,6 +34,8 @@ from api.schemas import (
     DailyRain,
     DataRanges,
     FloodCell,
+    FloodChance,
+    FloodOutlook,
     FloodRegion,
     FloodReport,
     FloodSummary,
@@ -513,6 +515,35 @@ def rain_outlook() -> RainOutlook:
                            issued_at=local_iso(r.issued_at, "Asia/Jakarta"))
                 for r in rows if r.location in LOCATIONS],
     )
+
+@router.get("/flood-outlook", response_model=FloodOutlook, tags=["Prediksi"])
+@cached()
+def flood_outlook() -> FloodOutlook:
+    """Model B: peluang ada laporan banjir besok per kota (perkiraan model, bukan peringatan resmi).
+
+    `warning` = level Tinggi. Dengan model v1 praktis hanya Jakarta yang pernah mencapainya (notebook 05)."""
+    tomorrow = (datetime.now(ZoneInfo("Asia/Jakarta")) + timedelta(days=1)).date()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT DISTINCT ON (location) location, target_date, model_name, model_version, issued_at,
+                   prob, level, warning, drivers
+            FROM flood_predictions
+            WHERE target_date = (SELECT MAX(target_date) FROM flood_predictions)
+            ORDER BY location, issued_at DESC
+        """)).all()
+    if not rows:
+        return FloodOutlook(generated_at=None, target_date=None, stale=True, model_name=None, model_version=None, cities=[])
+    latest = max(r.issued_at for r in rows)
+    return FloodOutlook(
+        generated_at=local_iso(latest, "Asia/Jakarta"), target_date=rows[0].target_date.isoformat(),
+        stale=rows[0].target_date < tomorrow, model_name=rows[0].model_name,
+        model_version=f"{rows[0].model_name}@champion v{rows[0].model_version}",
+        cities=[FloodChance(location=r.location, city=LOCATIONS[r.location].city, date=r.target_date.isoformat(),
+                            probability=round(r.prob, 3), level=r.level, warning=r.warning, drivers=list(r.drivers or []),
+                            issued_at=local_iso(r.issued_at, "Asia/Jakarta"))
+                for r in sorted(rows, key=lambda r: -r.prob) if r.location in LOCATIONS],
+    )
+
 
 WARNING_RADIUS_KM = 30  # pilihan tim: poligon peringatan dalam 30 km dari titik data kota dianggap relevan
 ALERTS_STALE_MIN = 90  # tiga kali jadwal alerts.yml (30 menit)

@@ -139,7 +139,7 @@ Bootstrap per tahun (`bootstrap-per-tahun`, 2.000 sampel, pengembangan): PR-AUC 
 | Tag versi | `threshold_tinggi=0.6118`, `threshold_sedang=0.1906` |
 | Syarat daftar | di uji realistis PR-AUC mengalahkan `risk-v1` **dan** `kota+musim`, dan di pengembangan mengalahkan `risk-v1` (terpenuhi) |
 
-**Catatan:** keunggulan terbesar berasal dari fitur kota. Banjir meluas di data uji lebih baik ditangkap `risk-v1`. Peringatan level Tinggi hanya pernah muncul untuk Jakarta (presisi 60% di pengembangan, 7 dari 19 = 37% di uji), karena laporan Jakarta turun dari 41% hari menjadi 13%. Model belum dipakai aplikasi: job prediksi dan endpoint `/api/flood-outlook` menyusul di #46.
+**Catatan:** keunggulan terbesar berasal dari fitur kota. Banjir meluas di data uji lebih baik ditangkap `risk-v1`. Peringatan level Tinggi hanya pernah muncul untuk Jakarta (presisi 60% di pengembangan, 7 dari 19 = 37% di uji), karena laporan Jakarta turun dari 41% hari menjadi 13%. **Dipakai aplikasi:** job `predict_flood` ([`pipeline/predict_flood.py`](../pipeline/predict_flood.py)) memuat `models:/siaganusa-banjir@champion` setiap pagi 05.30 WIB → tabel `flood_predictions` → endpoint `/api/flood-outlook`. Belum ditampilkan di dasbor (#47). Salinan artefak di [`models/siaganusa-banjir/`](../models/siaganusa-banjir/) dipakai kalau MLflow tidak terjangkau.
 
 ## Mengulang eksperimen · *Reproducing*
 

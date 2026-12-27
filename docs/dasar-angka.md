@@ -277,3 +277,12 @@ Kode: [`pipeline/transform/flood_labels.py`](../pipeline/transform/flood_labels.
 | Ambang **Tinggi** (peringatan di web) | peluang ≥ **0,612** | 📊 Dari data + ✋ | Presisi 60% di data pengembangan (dipilih tim dari 40/50/60/70%). Di 50%, Jakarta mendapat ±66 peringatan per tahun; di 60%, ±20. Di uji realistis presisinya 37% |
 | Ambang **Sedang** | peluang ≥ **0,191** | 📊 Dari data | F1 tertinggi di data pengembangan |
 | Model | regresi logistik C = 0,1 | 📊 Dari data | PR-AUC LOSO tertinggi dari 5 kandidat |
+
+### Model B di produksi (job `predict_flood`)
+
+| Angka | Nilai | Asal | Alasan |
+|---|---|---|---|
+| Riwayat hujan yang dibaca | **60 hari** sampai besok | ✋ Pilihan tim | Cukup untuk hujan 30 hari yang berakhir T−2, ditambah sela ERA5 (±5 hari) |
+| Kelembapan tanah yang belum terbit | nilai terakhir, maks. **4 hari** sebelum T−6 | ✋ Pilihan tim | ERA5-Land kadang tertinggal lebih dari 5 hari. Kelembapan tanah berubah lambat, dan ablasi notebook 05 menunjukkan pengaruhnya kecil. Lebih dari 4 hari → kota dilewati |
+| Alasan (`drivers`) | kontribusi kelompok ≥ **0,25** log-odds, hanya level Sedang/Tinggi | ✋ Pilihan tim | Kontribusi dihitung terhadap rata-rata setahun. Di musim hujan hampir semua kota mendapat "hujan beberapa hari terakhir tinggi", jadi di level Rendah alasan itu menyesatkan |
+| Selisih fitur produksi vs pelatihan | maks. **0,0055** (persentil hujan 7 hari) | 📊 Dari data | Diperiksa untuk 5 tanggal lampau. Penyebabnya hujan di DB disimpan sebagai REAL (float32) |

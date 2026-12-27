@@ -20,7 +20,7 @@ def test_hourly_reads_only_recent_snapshots(monkeypatch):
     monkeypatch.setattr(scheduler.run, "main", lambda argv: calls.append(argv) or 0)
     scheduler.hourly()
     assert calls == [["snapshot", "raw", "forecasts", "views", "--since-days", "2"]]
-    assert scheduler.DAILY[-1] == "predict"  # prediksi dihitung setelah data harian segar
+    assert scheduler.DAILY[-2:] == ["predict", "predict_flood"]  # prediksi dihitung setelah data harian segar
 
 
 class FakeSched:
@@ -48,8 +48,9 @@ def _fake_run(monkeypatch, *results):
 def test_retry_jobs_adds_derived_only_when_data_failed():
     assert scheduler.retry_jobs(["predict"]) == ["predict"]
     assert scheduler.retry_jobs(["views", "predict"]) == ["views", "predict"]
-    assert scheduler.retry_jobs(["archive"]) == ["archive", "views", "predict"]
-    assert scheduler.retry_jobs(["floods", "predict"]) == ["floods", "views", "predict"]
+    assert scheduler.retry_jobs(["predict_flood"]) == ["predict_flood"]
+    assert scheduler.retry_jobs(["archive"]) == ["archive", "views", "predict", "predict_flood"]
+    assert scheduler.retry_jobs(["floods", "predict"]) == ["floods", "views", "predict", "predict_flood"]
 
 
 def test_daily_success_schedules_no_retry(monkeypatch):
@@ -66,7 +67,7 @@ def test_daily_failure_retries_only_needed_jobs(monkeypatch):
     scheduler.daily_with_retry(sched)
     [job] = sched.added
     assert job["id"] == "daily-retry"
-    assert job["args"][1:] == [1, ["archive", "views", "predict"]]
+    assert job["args"][1:] == [1, ["archive", "views", "predict", "predict_flood"]]
     delay = (job["run_date"] - before).total_seconds()
     assert 59 <= delay <= 61  # percobaan pertama setelah 1 menit
 

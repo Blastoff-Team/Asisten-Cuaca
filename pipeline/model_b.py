@@ -252,3 +252,46 @@ def with_real_forecast(df: pd.DataFrame, forecast: pd.DataFrame, refs: dict[str,
     out = out.dropna(subset=["rain_t", "rain_t1"]).reset_index(drop=True)
     return add_derived(out, refs)
 
+
+
+# ---------------------------------------------------------------------------
+# Produksi: level, peringatan, alasan
+# ---------------------------------------------------------------------------
+MODEL_NAME = "siaganusa-banjir"
+# Ambang dari notebook 05 (tag versi model v1): Tinggi = presisi 60% di data pengembangan, Sedang = F1 tertinggi.
+PROB_LEVELS = ((0.6118, "Tinggi"), (0.1906, "Sedang"), (0.0, "Rendah"))
+WARNING_LEVEL = "Tinggi"  # hanya level ini yang menyalakan peringatan di web (#47)
+
+# Kelompok fitur cuaca → kalimat awam untuk `drivers`. Kota dan musim tidak pernah dijadikan alasan.
+DRIVER_GROUPS = {
+    "prakiraan hujan besok tinggi": ["rain_t", "rain_t_pct"],
+    "hujan hari ini": ["rain_t1"],
+    "hujan beberapa hari terakhir tinggi": ["rain_obs_3d", "rain_obs_7d", "rain_obs_14d", "rain_obs_30d", "api_obs",
+                                            "rain_obs_7d_pct"],
+    "tanah sudah basah": SOIL_FEATURES,
+    "debit sungai di atas biasanya": RIVER_FEATURES,
+}
+DRIVER_MIN_LOGIT = 0.25  # kontribusi minimal (skala log-odds) supaya disebut sebagai alasan
+
+
+def prob_level(p: float) -> str:
+    return next(name for threshold, name in PROB_LEVELS if p >= threshold)
+
+
+def drivers(model, X: pd.DataFrame) -> list[list[str]]:
+    """Alasan peluang naik per baris, dari kontribusi tiap kelompok fitur cuaca.
+
+    Hanya untuk pipeline StandardScaler + LogisticRegression (model v1): kontribusi = koefisien ×
+    nilai terstandar. Model jenis lain → daftar kosong (alasan tidak ditebak).
+    """
+    steps = getattr(model, "named_steps", {})
+    scaler, logreg = steps.get("standardscaler"), steps.get("logisticregression")
+    if scaler is None or logreg is None:
+        return [[] for _ in range(len(X))]
+    z = (X[FEATURES].to_numpy(dtype=float) - scaler.mean_) / scaler.scale_
+    contrib = pd.DataFrame(z * logreg.coef_[0], columns=FEATURES, index=X.index)
+    out = []
+    for _, row in contrib.iterrows():
+        sums = {label: float(row[cols].sum()) for label, cols in DRIVER_GROUPS.items()}
+        out.append([label for label, v in sorted(sums.items(), key=lambda kv: -kv[1]) if v >= DRIVER_MIN_LOGIT])
+    return out

@@ -15,6 +15,7 @@ Job:
   floods     ETL: laporan banjir PetaBencana dari data/raw/petabencana
   archive    ETL: prakiraan terbit sehari sebelumnya (Previous Runs, 4 model) untuk Model A
   predict    Model A: peluang hujan ≥20 mm besok per kota (model @champion dari MLflow)
+  predict_flood  Model B: peluang ada laporan banjir besok per kota → flood_predictions (siaganusa-banjir@champion)
   rivers     ETL: debit sungai GloFAS (riwayat per tahun + 14 hari terakhir + prakiraan 7 hari)
   views      transformasi SQL (view analitik)
   knowledge  RAG: PDF panduan BNPB/BMKG/BPBD (diunduh kalau belum ada) → Qdrant (tidak ikut `all`)
@@ -250,6 +251,23 @@ def job_predict() -> None:
                       f"tertinggi {top['location']} {top['prob']:.0%} ({top['level']})")
 
 
+def job_predict_flood() -> None:
+    """Hitung ulang peluang ada laporan banjir untuk besok (Model B). Butuh paket grup `ml`."""
+    from pipeline.predict_flood import predict
+
+    with db.JobRun("predict_model_b") as run:
+        df, skipped = predict(make_session(), db.engine, _today_wib())
+        run.read = len(df) + len(skipped)
+        run.rejected = len(skipped)
+        run.loaded = db.load_dataframe(df, "flood_predictions", ("location", "target_date", "model_name", "model_version"),
+                                       casts={"drivers": "jsonb"}, update=("issued_at", "prob", "level", "warning", "drivers"))
+        top = df.sort_values("prob", ascending=False).iloc[0]
+        run.detail = (f"{df['model_name'].iloc[0]} v{df['model_version'].iloc[0]} untuk {df['target_date'].iloc[0]}; "
+                      f"tertinggi {top['location']} {top['prob']:.0%} ({top['level']}); "
+                      f"peringatan: {', '.join(df.loc[df['warning'], 'location']) or 'tidak ada'}"
+                      + (f"; dilewati (fitur belum lengkap): {', '.join(skipped)}" if skipped else ""))
+
+
 def job_rivers() -> None:
     """Debit GloFAS: riwayat per tahun dari file (ditarik sekali), lalu hari terakhir + prakiraan.
 
@@ -309,11 +327,13 @@ JOBS = {
     "floods": job_floods,
     "archive": job_archive,
     "predict": job_predict,
+    "predict_flood": job_predict_flood,
     "rivers": job_rivers,
     "views": job_views,
     "knowledge": job_knowledge,
 }
-ALL = ["init", "sync", "alerts", "raw", "forecasts", "history", "floods", "archive", "rivers", "views", "predict"]
+ALL = ["init", "sync", "alerts", "raw", "forecasts", "history", "floods", "archive", "rivers", "views", "predict",
+       "predict_flood"]
 
 
 def main(argv: list[str] | None = None) -> int:
