@@ -328,11 +328,36 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
 .flood-banner p { max-width: 1200px; margin: 0 auto; }
 .flood-banner a { color: inherit; font-weight: 700; }
 .flood-banner :focus-visible { outline-color: var(--paper-ink); }
+.flood-modal { width: min(460px, calc(100vw - 32px)); border: 0; border-top: 6px solid var(--high); border-radius: 8px; padding: 20px; background: var(--paper); color: var(--paper-ink); }
+.flood-modal::backdrop { background: rgba(0, 0, 0, .6); }
+.flood-modal h2 { font-size: 24px; margin-bottom: 8px; }
+.flood-modal h2:focus { outline: none; }
+.flood-modal .fm-note { margin-top: 8px; font-size: 14px; color: var(--paper-muted); }
+.flood-modal .fm-links { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid rgba(23, 34, 43, .15); }
+.flood-modal .fm-links a { display: block; padding: 10px 0; border-bottom: 1px solid rgba(23, 34, 43, .15); }
+.flood-modal a { font-weight: 700; }
+.flood-modal .fm-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.flood-modal button { min-height: 44px; padding: 8px 12px; border: 2px solid var(--paper-ink); border-radius: 6px; background: transparent; color: var(--paper-ink); cursor: pointer; }
+.flood-modal button.utama { background: var(--paper-ink); color: var(--paper); }
+.flood-modal :focus-visible { outline-color: var(--paper-ink); }
 </style>
 </head>
 <body>
 
 <div class="flood-banner" id="floodBanner" role="alert" hidden></div>
+<dialog class="flood-modal" id="floodModal" aria-labelledby="fmTitle">
+  <h2 id="fmTitle" tabindex="-1" autofocus></h2>
+  <p id="fmText"></p>
+  <p class="fm-note">Ini perkiraan SIAGA NUSA, bukan peringatan resmi.</p>
+  <ul class="fm-links">
+    <li><a href="#laporan-warga" id="fmLaporan">Lihat laporan banjir dari warga</a></li>
+    <li><a href="https://www.bmkg.go.id" target="_blank" rel="noopener">Info BMKG</a></li>
+    <li><a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">Info BPBD</a></li>
+  </ul>
+  <div class="fm-actions">
+    <button type="button" class="utama" id="fmSudah">OK</button>
+  </div>
+</dialog>
 <header class="storm" id="storm">
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="wrap">
@@ -841,6 +866,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
   async function selectCity(i) {
     sel = i;
     const c = cities[i];
+    showFloodModal();
     document.querySelectorAll('#cityTabs button').forEach((b, n) => b.setAttribute('aria-pressed', n === i));
     document.querySelectorAll('.city-row').forEach((b, n) => b.setAttribute('aria-pressed', n === i));
     let f;
@@ -1364,6 +1390,26 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     const d = new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
     return { stale: false, target_date: d, cities: [{ location: 'jakarta', city: 'Jakarta', date: d, probability: 0.68, level: 'Tinggi', warning: true, drivers: [] }] };
   }
+  // Modal untuk kota pilihan, sekali sehari per kota. Ditutup dengan cara apa pun = sudah dilihat (localStorage).
+  let floodHit = [], floodDay = '', floodShown = '';
+  const floodClosed = new Set(); // cadangan bila penyimpanan diblokir
+  const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  function floodSeen(slug) { try { return localStorage.getItem('floodSeen:' + slug) === todayWib(); } catch (e) { return false; } }
+  function showFloodModal() {
+    const box = $('#floodModal');
+    const c = cities[sel] && floodHit.find((h) => h.location === cities[sel].slug);
+    if (!c || box.open || floodClosed.has(c.location) || floodSeen(c.location)) return;
+    floodShown = c.location;
+    $('#fmTitle').textContent = `Peringatan laporan banjir: ${c.city}`;
+    $('#fmText').textContent = `Pada ${floodDay}, kemungkinan besar ada laporan banjir dari warga (peluang ${Math.round(c.probability * 100)}%).`;
+    box.showModal();
+  }
+  $('#floodModal').addEventListener('close', () => {
+    floodClosed.add(floodShown);
+    try { localStorage.setItem('floodSeen:' + floodShown, todayWib()); } catch (e) { /* penyimpanan diblokir: cukup tutup */ }
+  });
+  $('#fmSudah').addEventListener('click', () => $('#floodModal').close());
+  $('#fmLaporan').addEventListener('click', () => $('#floodModal').close());
   async function loadFlood() {
     const box = $('#floodBanner');
     try {
@@ -1376,14 +1422,17 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
           'Regresi logistik, siaganusa-banjir@champion. Uji: PR-AUC 0,136 vs tebakan dari kota dan bulan 0,123.';
       }
       const hit = data.stale ? [] : data.cities.filter((c) => c.warning);
+      floodHit = hit;
       if (!hit.length) { box.hidden = true; return; }
       const day = new Date(data.target_date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      const names = hit.map((c) => `${esc(c.city)} (peluang ${Math.round(c.probability * 100)}%)`).join(', ');
-      box.innerHTML = `<p><b>Kemungkinan besar ada laporan banjir dari warga pada ${day}:</b> ${names}. ` +
-        'Ini perkiraan SIAGA NUSA, bukan peringatan resmi. <a href="#laporan-warga">Lihat laporan banjir terbaru</a>, <a href="https://www.bmkg.go.id" target="_blank" rel="noopener">info BMKG</a> ' +
-        'atau <a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">info BPBD</a>.</p>';
+      const names = hit.map((c) => esc(c.city)).join(', ');
+      box.innerHTML = `<p><b>Peringatan laporan banjir warga besok, ${day}: ${names}.</b> ` +
+        'Perkiraan, bukan peringatan resmi. <a href="#laporan-warga">Lihat laporan banjir dari warga</a>, ' +
+        '<a href="https://www.bmkg.go.id" target="_blank" rel="noopener">info BMKG</a> atau <a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">info BPBD</a>.</p>';
       box.hidden = false;
-    } catch (e) { box.hidden = true; }
+      floodDay = day;
+      showFloodModal();
+    } catch (e) { floodHit = []; box.hidden = true; }
   }
 
   route(); scene(); load(); loadFlood();
