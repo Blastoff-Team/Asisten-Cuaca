@@ -324,11 +324,17 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
   .risk { grid-template-columns: minmax(0, 1fr); }
 }
 /* Banner peringatan prediksi laporan banjir (#47) */
-.flood-banner { background: var(--high); color: var(--paper-ink); padding: 12px max(20px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px)); font-size: 15px; overflow-wrap: anywhere; }
-.flood-banner p { max-width: 1200px; margin: 0 auto; }
+.flood-banner { background: color-mix(in srgb, var(--high) 14%, var(--sky)); border-bottom: 3px solid var(--high); color: var(--ink); padding-block: 14px; font-size: 15px; overflow-wrap: anywhere; }
 .flood-banner a { color: inherit; font-weight: 700; }
-.flood-banner p + p { margin-top: 6px; }
-.flood-banner :focus-visible { outline-color: var(--paper-ink); }
+.fb-btn { float: right; margin: 0 0 6px 12px; background: none; border: 1px solid var(--ink-2); color: var(--ink); border-radius: 6px; padding: 4px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.fb-mini { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-weight: 700; }
+.fb-mini .fb-btn { float: none; margin: 0; flex: none; }
+.fb-resmi { border-left: 3px solid var(--mid); padding-left: 10px; margin-bottom: 10px; }
+.fb-title { font-size: 17px; font-weight: 700; }
+.fb-kota { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-kota a { display: inline-flex; gap: 8px; align-items: baseline; border: 1px solid var(--high); border-radius: 999px; padding: 4px 12px; text-decoration: none; }
+.fb-kota span { font-weight: 400; color: var(--ink-2); font-size: 13.5px; }
+.fb-foot { font-size: 13.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .flood-modal { width: min(460px, calc(100vw - 32px)); border: 0; border-top: 6px solid var(--high); border-radius: 8px; padding: 20px; background: var(--paper); color: var(--paper-ink); }
 .flood-modal::backdrop { background: rgba(0, 0, 0, .6); }
 .flood-modal h2 { font-size: 24px; margin-bottom: 8px; }
@@ -1407,17 +1413,49 @@ footer { border-top: 1px solid var(--rule); padding-block: 18px 30px; font-size:
     const w = warnOf(slug);
     return w && w.alerts.length ? [...new Set(w.alerts.map((a) => a.event || a.headline))].join(', ') : '';
   }
+  // Banner diringkas berlaku untuk hari ini saja; besok tampil penuh lagi.
+  let floodMiniDay = ''; // cadangan bila penyimpanan diblokir
+  function floodMini() { try { return localStorage.getItem('floodMini') === todayWib(); } catch (e) { return floodMiniDay === todayWib(); } }
+  function setFloodMini(on) {
+    floodMiniDay = on ? todayWib() : '';
+    try { localStorage.setItem('floodMini', floodMiniDay); } catch (e) { /* penyimpanan diblokir: cukup di memori */ }
+    renderFloodBanner();
+    $('#floodBanner .fb-btn').focus();
+  }
   function renderFloodBanner() {
     const box = $('#floodBanner');
     if (!floodHit.length) { box.hidden = true; return; }
-    const official = floodHit.map((c) => [c.city, officialFor(c.location)]).filter(([, ev]) => ev);
-    const names = floodHit.map((c) => esc(c.city)).join(', ');
-    box.innerHTML = (official.length ? `<p><b>Ada peringatan dini cuaca BMKG di ${official.map(([city]) => esc(city)).join(', ')}.</b></p>` : '') +
-      `<p><b>Kemungkinan ada laporan banjir dari warga</b> besok, ${floodDay}: ${names}. ` +
-      'Perkiraan SIAGA NUSA, bukan peringatan resmi. <a href="#laporan-warga">Lihat laporan banjir dari warga</a>, ' +
-      '<a href="https://www.bmkg.go.id" target="_blank" rel="noopener">info BMKG</a> atau <a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">info BPBD</a>.</p>';
+    const official = floodHit.filter((c) => officialFor(c.location));
+    const link = (slug, city) => `<a href="#dasbor" data-kota="${esc(slug)}">${esc(city)}</a>`;
+    const where = (list) => (list.length === 1 ? esc(list[0].city) : `${list.length} kota`);
+    if (floodMini()) {
+      box.innerHTML = '<div class="wrap"><div class="fb-mini"><span>' +
+        (official.length ? `BMKG: peringatan di ${where(official)} · ` : '') +
+        `Kemungkinan laporan banjir di ${where(floodHit)}</span><button type="button" class="fb-btn" data-mini="0">Lihat</button></div></div>`;
+      box.hidden = false;
+      return;
+    }
+    box.innerHTML = '<div class="wrap"><button type="button" class="fb-btn" data-mini="1">Ringkas</button>' +
+      (official.length ? `<p class="fb-resmi"><b>Resmi BMKG:</b> peringatan dini cuaca di ${official.map((c) => link(c.location, c.city)).join(', ')}.</p>` : '') +
+      `<p class="fb-title">Kemungkinan ada laporan banjir dari warga besok, ${floodDay}</p>` +
+      `<ul class="fb-kota">${floodHit.map((c) => `<li><a href="#dasbor" data-kota="${esc(c.location)}">${esc(c.city)} <span>peluang ${Math.round(c.probability * 100)}%</span></a></li>`).join('')}</ul>` +
+      '<p class="fb-foot"><span>Perkiraan SIAGA NUSA, bukan peringatan resmi.</span><a href="#laporan-warga">Lihat laporan banjir dari warga</a>' +
+      '<a href="https://www.bmkg.go.id" target="_blank" rel="noopener">Info BMKG</a><a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener">Info BPBD</a></p></div>';
     box.hidden = false;
   }
+  // Nama kota di banner: buka Dasbor untuk kota itu.
+  $('#floodBanner').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-mini]');
+    if (t) { setFloodMini(t.dataset.mini === '1'); return; }
+    const a = e.target.closest('[data-kota]');
+    if (!a) return;
+    e.preventDefault();
+    const i = cities.findIndex((c) => c.slug === a.dataset.kota);
+    if (i < 0) return;
+    location.hash = 'dasbor';
+    selectCity(i);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   function showFloodModal() {
     const box = $('#floodModal');
     const c = cities[sel] && floodHit.find((h) => h.location === cities[sel].slug);
