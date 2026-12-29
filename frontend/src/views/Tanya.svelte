@@ -20,7 +20,8 @@
   async function kirim(message) {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message, history: riwayat.slice(-8) }) });
     const isi = await r.json().catch(() => ({}));
-    if (!r.ok) return { tolak: typeof isi.detail === 'string' ? isi.detail : 'Pertanyaan tidak bisa diproses.' };
+    // Balasan terpotong atau bukan JSON (mis. halaman proxy) juga berstatus 200, jadi isinya ikut dicek.
+    if (!r.ok || typeof isi.answer !== 'string') return { tolak: typeof isi.detail === 'string' ? isi.detail : 'Pertanyaan tidak bisa diproses.' };
     if (isi.status === 'ok' || isi.status === 'cached') riwayat.push({ role: 'user', text: message }, { role: 'model', text: isi.answer, sig: isi.sig });
     return { respons: isi };
   }

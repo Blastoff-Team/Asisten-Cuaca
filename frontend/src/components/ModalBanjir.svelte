@@ -30,7 +30,7 @@
   <!-- svelte-ignore a11y_autofocus -->
   <h2 id="fmTitle" tabindex="-1" autofocus>{kota ? `Kemungkinan laporan banjir: ${kota.city}` : ''}</h2>
   <p class="fm-resmi" id="fmResmi" hidden={!resmi}>Resmi BMKG, peringatan dini cuaca: {resmi}.</p>
-  <p id="fmText">{#if kota}Pada {longDate(app.floodDate + 'T12:00:00+07:00', 'WIB')}, kemungkinan besar ada laporan banjir dari warga (peluang {Math.round(kota.probability * 100)}%).{/if}</p>
+  <p id="fmText">{#if kota && app.floodDate}Pada {longDate(app.floodDate + 'T12:00:00+07:00', 'WIB')}, kemungkinan besar ada laporan banjir dari warga (peluang {Math.round(kota.probability * 100)}%).{/if}</p>
   <p class="fm-note">Ini perkiraan SIAGA NUSA, bukan peringatan resmi.</p>
   <ul class="fm-links">
     <li><a href="#laporan-warga" id="fmLaporan" onclick={() => dialog.close()}>Lihat laporan banjir dari warga</a></li>

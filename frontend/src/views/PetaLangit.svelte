@@ -17,7 +17,7 @@
   const nyala = $state({ kota: true, radar: true, banjir: true, peringatan: true });
 
   const acuan = $derived((kota.find((c) => c.slug === 'jakarta') || kota[0])?.hours ?? []);
-  const jumlahJam = $derived(kota.length ? acuan.length : 24);
+  const jumlahJam = $derived(kota.length ? Math.max(1, acuan.length) : 24);
   const kini = $derived(acuan[jam]);
   const namaHari = (iso) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(new Date(iso));
 
