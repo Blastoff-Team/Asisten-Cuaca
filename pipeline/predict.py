@@ -59,8 +59,8 @@ def settings_repo_models():
     return REPO_ROOT / "models"
 
 
-def load_champion(cache_root):
-    """Model @champion dari MLflow, disalin ke `cache_root/v<versi>` dan dimuat dari salinan itu.
+def load_champion(cache_root, model_name: str = MODEL_NAME, alias: str = ALIAS):
+    """Model `model_name@alias` dari MLflow (default Model A), disalin ke `cache_root/v<versi>` dan dimuat dari salinan itu.
 
     Kalau server MLflow tidak bisa dihubungi, salinan champion terakhir yang dipakai (tercatat di
     `cache_root/champion.json`), supaya prediksi harian tidak gagal hanya karena server mati.
@@ -78,16 +78,16 @@ def load_champion(cache_root):
     pointer = cache_root / "champion.json"
     try:
         mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-        version = str(mlflow.MlflowClient().get_model_version_by_alias(MODEL_NAME, ALIAS).version)
+        version = str(mlflow.MlflowClient().get_model_version_by_alias(model_name, alias).version)
         local = cache_root / f"v{version}"
         if not (local / "MLmodel").exists():
-            mlflow.artifacts.download_artifacts(artifact_uri=f"models:/{MODEL_NAME}/{version}", dst_path=str(local))
-        pointer.write_text(json.dumps({"model": MODEL_NAME, "version": version}), encoding="utf-8")
+            mlflow.artifacts.download_artifacts(artifact_uri=f"models:/{model_name}/{version}", dst_path=str(local))
+        pointer.write_text(json.dumps({"model": model_name, "version": version}), encoding="utf-8")
         from_cache = False
     except Exception as exc:
         if not pointer.exists():
             # Salinan yang di-commit di repo (models/), dipakai GitHub Actions yang tidak menjangkau MLflow.
-            bundled = settings_repo_models() / MODEL_NAME
+            bundled = settings_repo_models() / model_name
             if (bundled / "champion.json").exists():
                 cache_root, pointer = bundled, bundled / "champion.json"
             else:
@@ -96,7 +96,7 @@ def load_champion(cache_root):
         local = cache_root / f"v{version}"
         from_cache = True
         log.warning("Model %s@%s tidak bisa diambil dari MLflow (server mati atau registry kosong, %s); "
-                    "memakai salinan v%s", MODEL_NAME, ALIAS, type(exc).__name__, version)
+                    "memakai salinan v%s", model_name, alias, type(exc).__name__, version)
     return mlflow.sklearn.load_model(str(local)), version, from_cache
 
 

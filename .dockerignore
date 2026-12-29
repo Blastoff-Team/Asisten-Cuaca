@@ -19,3 +19,5 @@ tests
 design
 assets
 docs
+**/node_modules
+web

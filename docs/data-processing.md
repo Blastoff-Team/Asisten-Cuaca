@@ -104,6 +104,7 @@ Workflow [`snapshot.yml`](../.github/workflows/snapshot.yml) memanggil BMKG (8 k
 | `floods` (PetaBencana) | Arsip **bulan lalu dan bulan ini ditarik ulang** setiap eksekusi, lalu semua arsip lokal dimuat | Laporan yang datang terlambat ikut masuk |
 | `archive` (Previous Runs) | Prakiraan yang terbit **sehari sebelumnya** (`*_previous_day1`) dari 4 model (best_match, ECMWF, GFS, ICON), ditarik per model per tahun sejak Feb 2024, lalu diringkas per hari WIB ke `forecast_archive_daily` | Bukan Historical Forecast API: nilai arsip itu untuk hari H **identik** dengan run hari H sendiri (korelasi 1,000, selisih 0,00 mm), jadi akan membocorkan jawaban ke Model A. Jumlah hujan harian hanya disimpan kalau 24 jamnya lengkap |
 | `predict` (Model A) | Tarik run **terbaru** dari 4 model untuk 9 hari terakhir + besok, hitung fitur dengan kode yang sama seperti pelatihan, muat `siaganusa-hujan@champion` dari MLflow, simpan ke `rain_predictions` | Untuk hari target dipakai run terbaru, bukan `*_previous_day1`: untuk tanggal yang belum terjadi, kolom itu berisi run kemarin (lebih basi daripada saat pelatihan) |
+| `predict_flood` (Model B) | Hujan ERA5 dari `obs_daily` + run best_match **terbaru** (60 hari terakhir sampai besok), debit dari `river_daily`, kelembapan tanah ERA5-Land ditarik langsung. Fitur dihitung dengan `model_b.city_frame`, kode yang sama seperti notebook 05. Muat `siaganusa-banjir@champion`, simpan ke `flood_predictions` (peluang, level, `warning`, `drivers`) | Hujan hari target dan hari ini **selalu** dari run best_match, sama seperti uji realistis notebook 05. Hari yang belum ada di ERA5 (±5 hari terakhir) diisi run best_match hari itu. Kalau kelembapan tanah T−6 belum terbit, dipakai nilai terakhir maks. 4 hari sebelumnya. Kota yang fiturnya belum lengkap dilewati dan dicatat di `ingest_runs` |
 | `rivers` (GloFAS) | Riwayat 2010–sekarang ditarik **per tahun** ke `data/raw/glofas/daily_<tahun>.json` (tahun lampau tidak ditarik ulang), lalu 14 hari terakhir + prakiraan 7 hari | Nilai prakiraan berubah setiap hari, jadi dimuat dengan `ON CONFLICT ... DO UPDATE`. Jawaban 429 (kuota per menit) ditunggu 65 detik |
 
 #### Memilih sel sungai
@@ -126,6 +127,31 @@ GloFAS memakai grid 0,05° (±5,5 km). Sungai kota yang kecil tidak selalu jatuh
 | Makassar | Jeneberang | rendah | 0,71 |
 
 Debit GloFAS untuk sungai kecil jauh di bawah debit terukur. Karena itu indeks risiko memakai **persentil terhadap riwayat sel itu sendiri**, bukan angka m³/s. Satu jebakan lain: parameter `timezone=Asia/Jakarta` menggeser nilai satu hari, karena GloFAS menghitung rata-rata per hari UTC. Permintaan dibiarkan dalam UTC.
+
+### 2.5 Data tambahan untuk Model B (prediksi banjir)
+
+Revisi setelah presentasi: Model B (indeks risiko) akan dicoba diganti model machine learning. Notebook 03 menunjukkan dua hambatan, yaitu label yang hanya ada untuk Jakarta (41 hari ≥20 laporan dalam 8 musim) dan hujan ERA5 yang terlalu kasar. Tiga data ditambahkan untuk menjawabnya. Semuanya disimpan sebagai file di `data/raw/` dan belum dimuat ke database: tabelnya baru dibuat setelah notebook memutuskan fitur mana yang dipakai.
+
+| Data | Perintah | File | Untuk |
+|---|---|---|---|
+| Label banjir 8 kota (PetaBencana) | arsip yang sudah ada, `pipeline.transform.flood_labels.city_daily()` | dari `data/raw/petabencana/` | Label: laporan banjir per kota per hari, bukan hanya Jabodetabek |
+| Kelembapan tanah ERA5-Land, 3 lapisan | `python -m pipeline.ingest.soil_moisture --start 2017` | `data/raw/open-meteo/soil_moisture_<tahun>.json` | Fitur: tanah yang sudah jenuh |
+| Hujan CHIRPS v2 (0,05°) | `python -m pipeline.ingest.chirps --start 2017-01-01` | `data/raw/chirps/<kota>_<mean\|max>.json` | Riset: apakah hujan yang lebih tajam menaikkan skor |
+
+**Label 8 kota.** `region_code` baru terisi sejak 2023, jadi wilayah kota ditentukan dari jarak: laporan dalam **20 km** dari titik kota. Penanda latihan dan ledakan laporan dihitung per kota. Hari tanpa laporan diisi 0. Selain jumlah laporan, disimpan `n_cells` (jumlah sel ±5 km yang berlaporan), yang lebih tahan terhadap perbedaan jumlah pengguna antarkota.
+
+**Kelembapan tanah.** ERA5-Land (±9 km) hanya menyediakan variabel ini per jam, jadi dirata-rata per hari WIB (sah kalau ≥18 jam ada). Datanya tertinggal ±5 hari dari hari ini, sama seperti ERA5.
+
+**CHIRPS hanya untuk riset.** CHIRPS final tertinggal ±3 bulan, jadi tidak bisa dipakai untuk prediksi harian. Gunanya untuk menguji di notebook apakah input yang lebih tajam memang membantu. Kalau ya, langkah berikutnya adalah mencari versi yang lebih cepat terbit (CHIRPS Prelim atau IMERG Early). Per kota diambil rata-rata dan nilai sel tertinggi dalam kotak ±0,1°.
+
+**Yang dicoba tapi tidak bisa dipakai:**
+
+| Sumber | Alasan |
+|---|---|
+| BNPB DIBI (kejadian bencana per kab/kota) | Dasbor publik, tetapi tabelnya tidak dibuka untuk pengguna tanpa akun. Perlu diminta resmi ke BNPB |
+| Tinggi muka laut Open-Meteo Marine (rob) | Hanya tersedia untuk beberapa bulan terakhir, belum ada riwayat untuk dilatih |
+| CHIRPS lewat IRI Data Library | Sekarang perlu login. Diganti ClimateSERV |
+| IMERG lewat ClimateSERV | Kosong untuk 2025–2026 |
 
 ---
 
@@ -260,7 +286,7 @@ Isi karantina hari ini:
 
 ## 8. Menyajikan: dari API ke layar
 
-Kode: [`api/main.py`](../api/main.py), [`api/logic.py`](../api/logic.py), [`web/index.html`](../web/index.html).
+Kode: [`api/main.py`](../api/main.py), [`api/logic.py`](../api/logic.py), [`frontend/src/`](../frontend/src/).
 
 | Endpoint | Isi | Dipakai di |
 |---|---|---|
@@ -272,6 +298,7 @@ Kode: [`api/main.py`](../api/main.py), [`api/logic.py`](../api/logic.py), [`web/
 | `GET /api/risk` | Indeks risiko 0–100 per kota + rincian keempat komponen | Papan duga & rincian poin di dasbor, daftar kota, popup peta; nanti tool agen |
 | `GET /api/river/{kota}` | Debit harian sel sungai kota + median & p90 bulan berjalan | Grafik debit di dasbor |
 | `GET /api/rain-outlook` | Model A: peluang hujan ≥20 mm besok per kota + kelas Rendah (<13%) / Sedang (13–35%) / Tinggi (≥35%) | Hero dasbor, daftar kota, popup peta |
+| `GET /api/flood-outlook` | Model B: peluang ada laporan banjir besok per kota + level Rendah (<19%) / Sedang (19–61%) / Tinggi (≥61%), `warning` (= Tinggi) dan `drivers` (alasan awam, hanya untuk Sedang/Tinggi). Kontrak dari issue #47 | Belum dipakai halaman mana pun (UI peringatan di #47) |
 | `GET /api/status` | Kesegaran sumber, job terakhir, karantina | Halaman Status |
 | `POST /api/admin/refresh` | Menjalankan pipeline di latar belakang | Dilindungi header `X-API-Key` |
 

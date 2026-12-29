@@ -196,8 +196,19 @@ pytest -q                                  # unit test, tanpa jaringan
 
 python -m pipeline.run all                 # muat ulang penuh sekali (setelah itu scheduler yang menjaga data tetap segar)
 python -m pipeline.run knowledge           # bangun ulang RAG (PDF yang belum ada diunduh dulu)
-uvicorn api.main:app --reload --port 8010  # API + dasbor sekaligus
+uvicorn api.main:app --reload --port 8010  # API + dasbor (hasil build di web/)
 python scripts/uji_injeksi.py --seed-db    # uji prompt injection ke agen yang sedang jalan
+```
+
+Dasbor ditulis dengan Svelte + Vite di `frontend/`. Hasil build-nya masuk ke `web/` (tidak di-commit), jadi pada clone baru dasbor perlu dibangun sekali. Node 24 hanya dibutuhkan untuk ini; API, pipeline, tes Python, dan image Docker yang sudah jadi tidak membutuhkannya:<br>
+*The dashboard is Svelte + Vite in `frontend/`, built into `web/` (not committed). Node 24 is only needed to build or change it:*
+
+```bash
+cd frontend
+npm ci
+npm run build                              # bangun ke web/, disajikan uvicorn di port 8010
+npm run dev                                # atau mode pengembangan; /api diteruskan ke port 8010
+npm test                                   # tes logika dasbor, tanpa browser
 ```
 
 Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu fungsi terjadwal Neon, karena cron GitHub sendiri hanya jalan ±3 kali sehari) ([`snapshot.yml`](.github/workflows/snapshot.yml)) ke branch [`data-snapshots`](https://github.com/AbdurraghibSS/SIAGA-NUSA/tree/data-snapshots), karena BMKG tidak menyediakan arsip prakiraan. `pipeline.run sync` mengambil branch itu.<br>
@@ -207,7 +218,7 @@ Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu fun
 
 | Bagian | Layanan | Isi |
 |---|---|---|
-| Dasbor + API + agen | **Vercel Hobby** (region `sin1`) | `api.main:app` sebagai satu Vercel Function ([`vercel.json`](vercel.json), `[tool.vercel]` di `pyproject.toml`); `web/` disajikan CDN |
+| Dasbor + API + agen | **Vercel Hobby** (region `sin1`) | `api.main:app` sebagai satu Vercel Function ([`vercel.json`](vercel.json), `[tool.vercel]` di `pyproject.toml`); dasbor Svelte (`frontend/`) dibangun ke `web/` lalu disajikan CDN |
 | PostGIS | **Neon Free** (Singapura, `ap-southeast-1`) | Dipindah dari Supabase dengan [`scripts/migrate_db.py`](scripts/migrate_db.py) lewat koneksi langsung (host tanpa `-pooler`). Vercel memakai host `-pooler` (NullPool, tanpa prepared statement). Database tidur saat tidak dipakai; jatah gratis 100 CU-jam/bulan menentukan seberapa sering job boleh jalan |
 | RAG | **Qdrant Cloud Free** + Cloud Inference | Embedding `multilingual-e5-small` + `qdrant/bm25` dihitung server Qdrant, jadi API tidak memuat model (hybrid tetap 7/8 di top-3) |
 | Penjadwal | **GitHub Actions**, dipicu **Neon Functions** | [`snapshot.yml`](.github/workflows/snapshot.yml) tiap jam (menit ke-17), [`alerts.yml`](.github/workflows/alerts.yml) tiap 30 menit (bukan 15, supaya jatah komputasi Neon cukup), [`daily.yml`](.github/workflows/daily.yml) 05.30 WIB (Model A dari salinan [`models/`](models/)). Cron GitHub sering melewatkan jadwal, jadi fungsi `jadwal` di [`neon/`](neon/) memanggil `workflow_dispatch` tepat waktu; `schedule:` GitHub tetap jadi cadangan. Saat ini jadwal produksi berjalan di repo SIAGA-NUSA; di repo tim ini workflow hanya dipicu manual sampai produksi dipindah ke sini |
@@ -227,6 +238,7 @@ Environment Vercel: `DATABASE_URL` (host Neon `-pooler`), `QDRANT_URL`, `QDRANT_
 | `floods` | ETL | Arsip PetaBencana bulan berjalan ditarik ulang, laporan latihan/uji/ledakan ditandai · *Refresh current month, flag drill/test/burst reports* |
 | `archive` | ETL | Prakiraan yang terbit **sehari sebelumnya** dari 4 model (Open-Meteo Previous Runs) untuk fitur Model A · *Day-before forecasts from 4 models for Model A features* |
 | `predict` | ML | Peluang hujan ≥20 mm besok per kota dari `siaganusa-hujan@champion` (MLflow) → `rain_predictions` · *Tomorrow's ≥20 mm rain probability from the champion model* |
+| `predict_flood` | ML | Peluang ada laporan banjir besok per kota dari `siaganusa-banjir@champion` (MLflow) → `flood_predictions` · *Tomorrow's flood-report probability from Model B* |
 | `rivers` | ETL | Debit sungai GloFAS per kota (riwayat 2010–sekarang + prakiraan 7 hari) · *GloFAS river discharge per city (2010–now + 7-day forecast)* |
 | `views` | SQL | CTE, window function (`DENSE_RANK`, `SUM OVER`), `FILTER`, `CASE WHEN` di [`sql/views.sql`](sql/views.sql) |
 | `knowledge` | RAG | PDF panduan → potongan 200 kata (tumpang tindih 40) → vektor dense `multilingual-e5-small` (384 dim) + sparse BM25, keduanya lokal (FastEmbed, tanpa kuota API) → Qdrant. Pencarian hybrid (RRF): 7/8 relevan di top-3 vs dense 5/8, BM25 6/8. Model dense diatur `EMBED_MODEL`/`EMBED_DIM` di `.env` (awalan e5 otomatis); setelah mengganti model, jalankan ulang job ini. PDF yang belum ada diunduh dari URL resmi; scheduler menjalankan job ini sekali saat koleksi masih kosong · *Hybrid dense + BM25 local embeddings in Qdrant; missing PDFs are downloaded; the scheduler builds the collection once when it is empty* |
@@ -301,7 +313,9 @@ Proyek ini sedang dikembangkan (30 Oktober – 23 Desember 2026).<br>
 - [x] Model A dilatih & terdaftar di MLflow (`siaganusa-hujan@champion`), [notebook 04](notebooks/04_model_a_hujan.ipynb) · *Model A trained & registered in MLflow*
 - [x] Prediksi Model A di dasbor: peluang + kelas Rendah/Sedang/Tinggi (job `predict`) · *Model A predictions on the dashboard*
 - [x] Peringatan dini cuaca BMKG (nowcast CAP + PostGIS) di dasbor, peta, dan agen · *BMKG nowcast warnings in dashboard, map, and agent*
-- [ ] Model B (bila lolos *gate*) · *Model B (if it passes the gate)*
+- [x] Model B machine learning dilatih & terdaftar di MLflow (`siaganusa-banjir@champion`), [notebook 05](notebooks/05_model_b_banjir.ipynb) · *Model B (ML) trained & registered in MLflow*
+- [x] Prediksi Model B harian di database (job `predict_flood` → `flood_predictions`) dan `GET /api/flood-outlook` · *Daily Model B predictions stored and served by the API*
+- [ ] Peringatan banjir di dasbor (#47) · *Flood warning in the dashboard*
 - [x] Agen Gemini + 10 tool + RAG panduan resmi di Qdrant · *Gemini agent + 10 tools + RAG on official guides in Qdrant*
 - [x] Halaman Tanya dengan "Lihat langkah agen" · *Ask page with agent steps*
 - [ ] Laporan situasi otomatis · *Automatic situation report*

@@ -48,6 +48,14 @@ ruff check . --fix
 pytest
 ```
 
+Kalau mengubah dasbor (`frontend/`), jalankan juga ini. Folder `web/` adalah hasil build, jadi jangan diubah langsung:
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
 ## Aturan penting
 
 - **Repo ini publik.** Jangan pernah commit kunci API, password, atau connection string. Simpan di `.env`.

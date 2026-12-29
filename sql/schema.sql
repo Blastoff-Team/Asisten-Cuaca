@@ -7,6 +7,7 @@
 --   obs_daily               ETL: hujan harian ERA5 (reanalysis) untuk akumulasi & label Model A
 --   forecast_archive_daily  ETL: prakiraan yang terbit SEHARI SEBELUMNYA (Previous Runs), harian WIB, per model
 --   rain_predictions        PREDIKSI SIAGA NUSA: peluang hujan ≥20 mm besok (Model A) per kota
+--   flood_predictions       PREDIKSI SIAGA NUSA: peluang ada laporan banjir besok (Model B) per kota
 --   river_points            titik pantau sungai: satu sel GloFAS per kota pilot
 --   river_daily             ETL: debit harian GloFAS (riwayat + prakiraan) per titik
 --   flood_reports           ETL: laporan banjir PetaBencana Jabodetabek + penanda latihan/uji
@@ -105,6 +106,19 @@ CREATE TABLE IF NOT EXISTS rain_predictions (
     issued_at       TIMESTAMPTZ NOT NULL,     -- kapan prediksi terakhir dihitung
     prob            REAL NOT NULL,            -- peluang hujan harian ≥20 mm (terkalibrasi)
     level           TEXT NOT NULL,            -- Rendah | Sedang | Tinggi
+    PRIMARY KEY (location, target_date, model_name, model_version)
+);
+
+CREATE TABLE IF NOT EXISTS flood_predictions (
+    location        TEXT NOT NULL REFERENCES locations(slug),
+    target_date     DATE NOT NULL,            -- hari WIB yang diprediksi
+    model_name      TEXT NOT NULL,            -- nama model terdaftar di MLflow (siaganusa-banjir)
+    model_version   TEXT NOT NULL,
+    issued_at       TIMESTAMPTZ NOT NULL,     -- kapan prediksi terakhir dihitung
+    prob            REAL NOT NULL,            -- peluang ada ≥1 laporan banjir PetaBencana dalam 20 km
+    level           TEXT NOT NULL,            -- Rendah | Sedang | Tinggi
+    warning         BOOLEAN NOT NULL,         -- TRUE = level Tinggi → peringatan di web
+    drivers         JSONB NOT NULL DEFAULT '[]',  -- alasan peluang naik, kalimat awam (bisa kosong)
     PRIMARY KEY (location, target_date, model_name, model_version)
 );
 

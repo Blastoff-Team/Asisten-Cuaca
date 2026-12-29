@@ -71,7 +71,7 @@ flowchart LR
 | Indeks risiko | Menghitung skor risiko banjir dengan rumus yang bisa dijelaskan | `pipeline/risk.py` | [C6] |
 | FastAPI | Menyajikan data dan menerima pertanyaan | `api/` | [E1]–[E3] |
 | Agen AI | Memilih data yang dibutuhkan, lalu menyusun jawaban | `api/agent/` | [D2]–[D5] |
-| Dasbor web | Dasbor, peta, halaman status, dan widget Tanya | `web/` | [E4]–[E6] |
+| Dasbor web | Dasbor, peta, halaman status, dan widget Tanya (Svelte, dibangun ke `web/`) | `frontend/` | [E4]–[E6] |
 
 ## Alur 1: data masuk
 
@@ -106,6 +106,7 @@ flowchart LR
 | `archive` | Open-Meteo Previous Runs | `forecast_archive_daily` | Harian | [C3] |
 | `views` | Tabel di atas | View `v_...` | Per jam dan harian | [B6] |
 | `predict` | Prakiraan terbaru + model champion | `rain_predictions` | Harian | [C5] |
+| `predict_flood` | ERA5 + run best_match terbaru + GloFAS + ERA5-Land + Model B champion | `flood_predictions` | Harian | [C5] |
 | `knowledge` | PDF panduan resmi | Koleksi Qdrant | Sekali, saat koleksi kosong | [D1] |
 
 Job harian berjalan pukul 05.30 WIB.
@@ -205,6 +206,7 @@ Membuka dasbor lebih sederhana: web meminta data ke API, lalu API membacanya dar
 | Data latih | `forecast_archive_daily` | [C3] | Fitur Model A |
 | Banjir dan peringatan | `flood_reports`, `weather_alerts` | [B4], [B5] | Dasbor, peta, agen |
 | Hasil model | `rain_predictions` | [C5] | Dasbor, peta, agen |
+| Hasil model B | `flood_predictions` | [C5] | `/api/flood-outlook` (UI menyusul) |
 | Catatan sistem | `ingest_runs`, `quarantine`, `agent_logs` | Semua job, [D3] | Halaman Status, batas harian agen |
 
 Semua waktu disimpan dalam UTC dan baru diubah ke waktu setempat di API. Makassar memakai WITA, kota lain WIB.
