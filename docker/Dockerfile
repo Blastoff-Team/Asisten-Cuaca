@@ -1,6 +1,17 @@
 # SIAGA NUSA · satu image untuk API + dasbor (service `app`) dan penjadwal pipeline (service `scheduler`).
 # Image jadi ada di GHCR (dibangun .github/workflows/image.yml); build lokal hanya sebagai cadangan:
 #   docker build -f docker/Dockerfile -t ghcr.io/blastoff-team/siaga-nusa:latest .
+
+# Tahap 1: dasbor Svelte dibangun jadi file statis. Node hanya dipakai di sini, tidak ikut image akhir.
+# BUILDPLATFORM: hasilnya sama untuk semua arsitektur, jadi build arm64 tidak perlu lewat QEMU.
+FROM --platform=$BUILDPLATFORM node:24-slim AS web
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+RUN npm run build
+
+# Tahap 2: image yang dijalankan.
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -24,7 +35,7 @@ print('\n'.join(p['dependencies'] + [d for e in extras for d in p['optional-depe
 COPY pipeline ./pipeline
 COPY api ./api
 COPY sql ./sql
-COPY web ./web
+COPY --from=web /src/web ./web
 # Salinan Model A @champion: dipakai job predict karena MLflow tidak ikut bundel.
 COPY models ./models
 RUN pip install --no-deps -e .

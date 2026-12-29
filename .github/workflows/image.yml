@@ -15,7 +15,7 @@ on:
     paths:
       - "api/**"
       - "pipeline/**"
-      - "web/**"
+      - "frontend/**"
       - "sql/**"
       - "models/**"
       - "docker/**"

@@ -49,8 +49,12 @@ build-backend = "setuptools.build_meta"
 include = ["pipeline*", "api*"]
 
 # Vercel: FastAPI di api/main.py menjadi satu Vercel Function; web/ (StaticFiles) dipromosikan ke CDN.
+# web/ adalah hasil build dasbor Svelte di frontend/, dibuat oleh perintah build di bawah.
 [tool.vercel]
 entrypoint = "api.main:app"
+
+[tool.vercel.scripts]
+build = "cd frontend && npm ci && npm run build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

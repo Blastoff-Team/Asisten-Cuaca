@@ -4,7 +4,7 @@
   "functions": {
     "api/main.py": {
       "maxDuration": 60,
-      "excludeFiles": "{notebooks,tests,docs,design,assets,scripts,models,data,docker,.github}/**"
+      "excludeFiles": "{notebooks,tests,docs,design,assets,scripts,models,data,docker,frontend,.github}/**"
     }
   }
 }
