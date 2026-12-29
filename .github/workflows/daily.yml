@@ -4,6 +4,7 @@
 #   rivers   GloFAS (arsip tahunan di-cache antar-run supaya tidak diunduh ulang)
 #   archive  Previous Runs Open-Meteo (fitur Model A, juga di-cache)
 #   predict  Model A dari salinan di repo (models/), karena MLflow hanya ada di laptop
+#   predict_flood  Model B (peluang ada laporan banjir besok), juga dari salinan models/
 # Lalu satu pencarian ke Qdrant Cloud supaya cluster free tidak disuspend karena tidak dipakai.
 name: Data harian dan Model A
 
@@ -41,7 +42,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MLFLOW_TRACKING_URI: http://127.0.0.1:9   # sengaja tak terjangkau → pakai salinan models/
-        run: python -m pipeline.run history floods rivers archive views predict
+        run: python -m pipeline.run history floods rivers archive views predict predict_flood
 
       - name: Simpan arsip mentah
         if: ${{ !cancelled() }}

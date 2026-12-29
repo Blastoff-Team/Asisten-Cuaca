@@ -8,9 +8,10 @@ di ingest_runs sehingga terlihat di halaman Status):
   15 menit                 alerts (peringatan dini cuaca BMKG, nowcast CAP)
   per jam  (menit ke-5)    snapshot → raw → forecasts → views
                            Prakiraan BMKG + Open-Meteo diambil langsung, tanpa git.
-  harian   (05.30 WIB)     history → floods → rivers → archive → views → predict
+  harian   (05.30 WIB)     history → floods → rivers → archive → views → predict → predict_flood
                            ERA5 tertinggal ±5 hari dan GloFAS/Previous Runs berubah harian,
-                           jadi cukup sekali. `predict` butuh server MLflow (Model A @champion).
+                           jadi cukup sekali. `predict` dan `predict_flood` memuat Model A dan Model B @champion
+                           dari MLflow, atau salinannya di `models/`.
 
 Saat mulai: job per jam dan peringatan dini langsung dijalankan sekali, lalu job harian kalau
 prediksi Model A untuk besok belum ada (mis. laptop baru dinyalakan siang hari), baru koleksi RAG
@@ -19,8 +20,8 @@ menunggunya). Karena itu clean clone cukup `docker compose up`: DB kosong terisi
 PDF panduan diunduh, dan Model A memakai salinan champion di `models/`.
 Job harian yang gagal (mis. sumber data menolak sementara) dicoba lagi setelah 1, 2, 4, lalu 8 menit,
 sebagai job satu kali, jadi job lain tetap jalan selama menunggu; setelah itu menunggu jadwal 05.30.
-Yang diulang hanya job yang gagal, ditambah `views` dan `predict` kalau ada job data yang gagal
-(keduanya memakai data itu), supaya arsip ±40 menit tidak diunduh ulang hanya karena `predict` gagal.
+Yang diulang hanya job yang gagal, ditambah `views`, `predict`, dan `predict_flood` kalau ada job data yang gagal
+(ketiganya memakai data itu), supaya arsip ±40 menit tidak diunduh ulang hanya karena `predict` gagal.
 Job harian dan percobaan ulangnya tidak pernah berjalan bersamaan (kunci `_daily_lock`).
 Satu job tidak pernah berjalan dobel (max_instances=1); jadwal yang terlewat saat mesin
 tidur dijalankan sekali saja begitu bangun (coalesce + misfire_grace_time).
@@ -40,7 +41,7 @@ log = logging.getLogger("scheduler")
 TZ = ZoneInfo("Asia/Jakarta")
 
 HOURLY = ["snapshot", "raw", "forecasts", "views"]
-DAILY = ["history", "floods", "rivers", "archive", "views", "predict"]
+DAILY = ["history", "floods", "rivers", "archive", "views", "predict", "predict_flood"]
 
 
 def hourly() -> int:
@@ -58,7 +59,7 @@ def daily(jobs: list[str] = DAILY) -> list[str]:
 
 
 RETRY_DELAYS_MIN = (1, 2, 4, 8)  # total 15 menit, lalu menunggu jadwal biasa
-DERIVED = ("views", "predict")  # dihitung dari data job harian lain, jadi ikut diulang kalau data gagal
+DERIVED = ("views", "predict", "predict_flood")  # dihitung dari data job harian lain, jadi ikut diulang kalau data gagal
 _daily_lock = threading.Lock()  # jadwal 05.30 menunggu percobaan ulang yang sedang jalan, bukan menumpuk
 
 

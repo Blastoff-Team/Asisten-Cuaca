@@ -234,6 +234,27 @@ class RainOutlook(BaseModel):
     cities: list[RainChance]
 
 
+class FloodChance(BaseModel):
+    location: str
+    city: str
+    date: str = Field(description="Hari WIB yang diprediksi (besok)")
+    probability: float = Field(description="Peluang ada ≥1 laporan banjir PetaBencana dalam 20 km dari titik kota (0–1)")
+    level: str = Field(description="Rendah (<19%) | Sedang (19–61%) | Tinggi (≥61%)")
+    warning: bool = Field(description="True = level Tinggi; hanya ini yang menyalakan peringatan di web. "
+                                      "Perkiraan model SIAGA NUSA, bukan peringatan resmi BMKG/BPBD")
+    drivers: list[str] = Field(description="Alasan peluang naik, kalimat awam; kosong untuk level Rendah")
+    issued_at: str
+
+
+class FloodOutlook(BaseModel):
+    generated_at: str | None = Field(description="Kapan prediksi terbaru dihitung (WIB)")
+    target_date: str | None = Field(description="Hari WIB yang diprediksi")
+    stale: bool = Field(description="True kalau prediksi terbaru bukan untuk besok (job predict_flood belum jalan hari ini)")
+    model_name: str | None
+    model_version: str | None = Field(description="Mis. 'siaganusa-banjir@champion v1'")
+    cities: list[FloodChance]
+
+
 # ---------------------------------------------------------------------------
 # Agen Tanya
 # ---------------------------------------------------------------------------
