@@ -71,7 +71,7 @@ flowchart LR
 | Indeks risiko | Menghitung skor risiko banjir dengan rumus yang bisa dijelaskan | `pipeline/risk.py` | [C6] |
 | FastAPI | Menyajikan data dan menerima pertanyaan | `api/` | [E1]–[E3] |
 | Agen AI | Memilih data yang dibutuhkan, lalu menyusun jawaban | `api/agent/` | [D2]–[D5] |
-| Dasbor web | Dasbor, peta, halaman status, dan widget Tanya | `web/` | [E4]–[E6] |
+| Dasbor web | Dasbor, peta, halaman status, dan widget Tanya (Svelte, dibangun ke `web/`) | `frontend/` | [E4]–[E6] |
 
 ## Alur 1: data masuk
 

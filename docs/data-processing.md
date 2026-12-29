@@ -286,7 +286,7 @@ Isi karantina hari ini:
 
 ## 8. Menyajikan: dari API ke layar
 
-Kode: [`api/main.py`](../api/main.py), [`api/logic.py`](../api/logic.py), [`web/index.html`](../web/index.html).
+Kode: [`api/main.py`](../api/main.py), [`api/logic.py`](../api/logic.py), [`frontend/src/`](../frontend/src/).
 
 | Endpoint | Isi | Dipakai di |
 |---|---|---|

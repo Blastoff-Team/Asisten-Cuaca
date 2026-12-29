@@ -45,3 +45,7 @@ Thumbs.db
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+
+# Hasil build dasbor (sumbernya di frontend/)
+web/*
+!web/.gitkeep
