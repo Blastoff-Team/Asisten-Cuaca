@@ -196,8 +196,19 @@ pytest -q                                  # unit test, tanpa jaringan
 
 python -m pipeline.run all                 # muat ulang penuh sekali (setelah itu scheduler yang menjaga data tetap segar)
 python -m pipeline.run knowledge           # bangun ulang RAG (PDF yang belum ada diunduh dulu)
-uvicorn api.main:app --reload --port 8010  # API + dasbor sekaligus
+uvicorn api.main:app --reload --port 8010  # API + dasbor (hasil build di web/)
 python scripts/uji_injeksi.py --seed-db    # uji prompt injection ke agen yang sedang jalan
+```
+
+Dasbor ditulis dengan Svelte + Vite di `frontend/`. Hasil build-nya masuk ke `web/` (tidak di-commit), jadi pada clone baru dasbor perlu dibangun sekali. Node 24 hanya dibutuhkan untuk ini; API, pipeline, tes Python, dan image Docker yang sudah jadi tidak membutuhkannya:<br>
+*The dashboard is Svelte + Vite in `frontend/`, built into `web/` (not committed). Node 24 is only needed to build or change it:*
+
+```bash
+cd frontend
+npm ci
+npm run build                              # bangun ke web/, disajikan uvicorn di port 8010
+npm run dev                                # atau mode pengembangan; /api diteruskan ke port 8010
+npm test                                   # tes logika dasbor, tanpa browser
 ```
 
 Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu fungsi terjadwal Neon, karena cron GitHub sendiri hanya jalan ±3 kali sehari) ([`snapshot.yml`](.github/workflows/snapshot.yml)) ke branch [`data-snapshots`](https://github.com/AbdurraghibSS/SIAGA-NUSA/tree/data-snapshots), karena BMKG tidak menyediakan arsip prakiraan. `pipeline.run sync` mengambil branch itu.<br>
@@ -207,7 +218,7 @@ Snapshot prakiraan dikumpulkan otomatis oleh GitHub Actions tiap jam (dipicu fun
 
 | Bagian | Layanan | Isi |
 |---|---|---|
-| Dasbor + API + agen | **Vercel Hobby** (region `sin1`) | `api.main:app` sebagai satu Vercel Function ([`vercel.json`](vercel.json), `[tool.vercel]` di `pyproject.toml`); `web/` disajikan CDN |
+| Dasbor + API + agen | **Vercel Hobby** (region `sin1`) | `api.main:app` sebagai satu Vercel Function ([`vercel.json`](vercel.json), `[tool.vercel]` di `pyproject.toml`); dasbor Svelte (`frontend/`) dibangun ke `web/` lalu disajikan CDN |
 | PostGIS | **Neon Free** (Singapura, `ap-southeast-1`) | Dipindah dari Supabase dengan [`scripts/migrate_db.py`](scripts/migrate_db.py) lewat koneksi langsung (host tanpa `-pooler`). Vercel memakai host `-pooler` (NullPool, tanpa prepared statement). Database tidur saat tidak dipakai; jatah gratis 100 CU-jam/bulan menentukan seberapa sering job boleh jalan |
 | RAG | **Qdrant Cloud Free** + Cloud Inference | Embedding `multilingual-e5-small` + `qdrant/bm25` dihitung server Qdrant, jadi API tidak memuat model (hybrid tetap 7/8 di top-3) |
 | Penjadwal | **GitHub Actions**, dipicu **Neon Functions** | [`snapshot.yml`](.github/workflows/snapshot.yml) tiap jam (menit ke-17), [`alerts.yml`](.github/workflows/alerts.yml) tiap 30 menit (bukan 15, supaya jatah komputasi Neon cukup), [`daily.yml`](.github/workflows/daily.yml) 05.30 WIB (Model A dari salinan [`models/`](models/)). Cron GitHub sering melewatkan jadwal, jadi fungsi `jadwal` di [`neon/`](neon/) memanggil `workflow_dispatch` tepat waktu; `schedule:` GitHub tetap jadi cadangan. Saat ini jadwal produksi berjalan di repo SIAGA-NUSA; di repo tim ini workflow hanya dipicu manual sampai produksi dipindah ke sini |
