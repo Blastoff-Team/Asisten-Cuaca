@@ -1,13 +1,18 @@
 <script>
   import { onMount, tick } from 'svelte';
+  import BannerBanjir from './components/BannerBanjir.svelte';
   import Langit from './components/Langit.svelte';
+  import ModalBanjir from './components/ModalBanjir.svelte';
   import Tooltip from './components/Tooltip.svelte';
   import { muatPrediksiBanjir, muatSemua, segarkan } from './lib/data.js';
   import { app } from './lib/state.svelte.js';
   import { sembunyikanTip } from './lib/tip.svelte.js';
   import DasborBanjir from './views/DasborBanjir.svelte';
   import DasborLangit from './views/DasborLangit.svelte';
+  import PetaKeterangan from './views/PetaKeterangan.svelte';
+  import PetaLangit from './views/PetaLangit.svelte';
   import Status from './views/Status.svelte';
+  import Tanya from './views/Tanya.svelte';
 
   const NAV = [['dasbor', 'Dasbor'], ['tanya', 'Tanya'], ['peta', 'Peta']];
 
@@ -30,6 +35,8 @@
 
 <svelte:window onhashchange={route} />
 
+<BannerBanjir />
+<ModalBanjir />
 <header id="storm" class={['storm', { short: app.view === 'status' || app.view === 'tanya', asking: app.view === 'tanya' }]}>
   <Langit />
   <div class="wrap">
@@ -45,6 +52,7 @@
       <div class="alert" id="loadError" hidden={!app.error}>{app.error}</div>
 
       <DasborLangit />
+      <PetaLangit />
       <div class="page-title" hidden={app.view !== 'tanya'}>
         <h1>Tanya SIAGA NUSA</h1>
         <p>Tanyakan soal hujan, banjir, atau apa yang perlu disiapkan, pakai bahasa sehari-hari.</p>
@@ -59,7 +67,9 @@
 
 <main class="wrap">
   <DasborBanjir />
+  <PetaKeterangan />
   <Status />
+  <Tanya />
   <footer>
     <span>Kelompok Blast Off · Final Project AI Engineer, Digital Skola × Microsoft Azure</span>
     <span>Data: BMKG · Open-Meteo (CC BY 4.0) · GloFAS/Copernicus · PetaBencana.id · Bukan sistem peringatan dini resmi · <a href="#status">Info teknis data</a></span>
